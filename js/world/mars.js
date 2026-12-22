@@ -1,17 +1,19 @@
 // MINIPLANT — Martian exterior: sky & terrain orchestration, sun/shadow rig, six-wheeled
 // pressurised rover, solar array, comms mast, cargo, flag, ARES-04 sign, landing lights
-// and wind-blown dust. Deterministic, asset-free, not interactive.
+// and wind-blown dust. Rover, mast and array are interactive.
 //
 // API: export function createMars(ctx) -> { group, update(dt, time, state) }
 
 import * as THREE from 'three';
 import {
-  TAU, clamp, lerp, add, group, box, rbox, cyl, sphere, torus, plane, pipe, capsule, decal, contactShadow, merge,
+  TAU, clamp, lerp, add, group, box, rbox, cyl, sphere, torus, plane, pipe, capsule, decal, contactShadow, merge, mergeStatics, tagInteractive,
 } from '../core/geometry.js';
 import { makeTexture, mulberry32 } from '../core/textures.js';
+import { sunDirection, daylight } from '../state.js';
 import {
   GROUND_Y, SUN_POS, SITE, terrainHeightAt, buildTerrain, buildSky, buildHorizon, buildRocks, buildPadMarkings, buildTracks,
 } from './mars-terrain.js';
+import { buildDust, buildDustDevil, createRoverTrip } from './mars-life.js';
 
 const UBOX = new THREE.BoxGeometry(1, 1, 1);
 const UCYL = new THREE.CylinderGeometry(1, 1, 1, 12);
@@ -124,12 +126,12 @@ function buildRover(M, foil, panelMat, lampMat, lampRed, glowLamp) {
   const g = group(null, 'rover');
   g.position.set(SITE.rover.x, terrainHeightAt(SITE.rover.x, SITE.rover.z), SITE.rover.z);
   g.rotation.y = SITE.rover.yaw;
-  contactShadow(g, 4.1, 3.0, [0, 0, -0.1], 0.42, 0);
+  contactShadow(g, 3.0, 4.1, [0, 0.03, -0.1], 0.55, 0); // moves with the rover, so it is not baked
   const C18 = new THREE.CylinderGeometry(1, 1, 1, 20);
 
   // wheels, hubs, rocker-bogie suspension
   const WHEEL_Z = [1.05, -0.08, -1.2];
-  const susp = [];
+  const susp = [], wheels = [];
   for (const zc of WHEEL_Z) {
     for (const sx of [-1, 1]) {
       const tireParts = [[C18, 0, 0, 0, 0, 0, Math.PI / 2, 0.4, 0.3, 0.4]];
@@ -137,12 +139,12 @@ function buildRover(M, foil, panelMat, lampMat, lampRed, glowLamp) {
         const a = (i / 16) * TAU;
         tireParts.push([UBOX, 0, Math.cos(a) * 0.392, Math.sin(a) * 0.392, a, 0, 0, 0.33, 0.085, 0.13]);
       }
-      const tire = mergedMesh(g, tireParts, M.rubber, 'tire');
+      const tire = mergedMesh(g, tireParts, M.rubber, 'tire'); wheels.push(tire);
       tire.position.set(sx * 0.87, 0.4, zc);
       const hubParts = [[C18, 0, 0, 0, 0, 0, Math.PI / 2, 0.18, 0.33, 0.18], [UCYL, sx * 0.175, 0, 0, 0, 0, Math.PI / 2, 0.11, 0.05, 0.11]];
       for (let b = 0; b < 6; b += 1) { const a = (b / 6) * TAU; hubParts.push([UCYL8, sx * 0.2, Math.cos(a) * 0.125, Math.sin(a) * 0.125, 0, 0, Math.PI / 2, 0.022, 0.04, 0.022]); }
       const hub = mergedMesh(g, hubParts, M.metalDark, 'hub');
-      hub.position.copy(tire.position);
+      hub.position.copy(tire.position); wheels.push(hub);
       const cap = mergedMesh(g, [[C18, sx * 0.19, 0, 0, 0, 0, Math.PI / 2, 0.085, 0.04, 0.085]], M.metalOrange, 'hub-cap');
       cap.position.copy(tire.position);
       susp.push([UBOX, sx * 0.74, 0.42, zc, 0, 0, 0, 0.1, 0.22, 0.26]);
@@ -257,7 +259,9 @@ function buildRover(M, foil, panelMat, lampMat, lampRed, glowLamp) {
   plate(body, { title: '«ТОПОЛЬ»', sub: 'СОХРАНЯТЬ ДИСТАНЦИЮ 1.5 м', accent: '#1b1714', bg: '#f2ae3d', fg: '#1b1714', titleSize: 58 }, 0.78, 0.19, [0, 1.42, -1.123], [0, Math.PI, 0]);
   plate(body, { title: '07', sub: 'MP-04', accent: '#ff7a3a', bg: '#efe6d6' }, 0.34, 0.16, [-0.27, 2.12, -0.218], [0, 0, 0], { titleSize: 84 });
 
-  return { group: g, body, arm, forearm, antenna };
+  [arm, antenna].forEach((o) => { o.userData.dynamic = true; });
+  mergeStatics(body);
+  return { group: g, body, arm, forearm, antenna, wheels };
 }
 
 // ---------------------------------------------------------------------------
@@ -309,7 +313,7 @@ function buildSolarFarm(M, panelMat, lampMat) {
   sphere(cab, 0.03, M.ledAmber, [0.15, 0.94, 0.28], { widthSeg: 10, heightSeg: 8, cast: false });
   cyl(cab, 0.03, 0.03, 0.05, M.metalMid, [0.26, 0.72, 0.285], { rot: [Math.PI / 2, 0, 0], segments: 10 });
   plate(cab, { title: 'PV-04', sub: '4.8 kW · 96 V DC', footnote: 'ИНВЕРТОР · MPPT', accent: '#ff7a3a' }, 0.62, 0.2, [0, 0.8, 0.276], [0, 0, 0], { titleSize: 64 });
-  plate(cab, { title: 'ОСТОРОЖНО · 600 В', sub: '', bg: '#f2ae3d', fg: '#1b1716', accent: '#1b1716', hazard: false, titleSize: 50 }, 0.64, 0.13, [0, 0.19, 0.277], [0, 0, 0]);
+  plate(cab, { title: 'ОСТОРОЖНО · 96 В', sub: '', bg: '#f2ae3d', fg: '#1b1716', accent: '#1b1716', hazard: false, titleSize: 50 }, 0.64, 0.13, [0, 0.19, 0.277], [0, 0, 0]);
   pipe(cab, [[0.3, 0.2, 0.16], [0.36, 0.07, 0.32], [0.6, 0.05, 0.4]], 0.026, cableMat, { segments: 12, radialSegments: 6 });
   for (const bx of [-0.62, 0.62]) {
     cyl(cab, 0.055, 0.065, 0.72, M.metalYellow, [bx, 0.36, 0.52], { segments: 12 });
@@ -406,6 +410,8 @@ function buildMast(M, dishMat, lampMat) {
   plate(jb, { title: 'COMMS', sub: 'PWR · 24 В', accent: '#ff7a3a' }, 0.3, 0.11, [0.0, 0.36, 0.125], [0, -0.4, 0], { titleSize: 62 });
   pipe(g, [[0.92, 0.12, 0.56], [1.05, 0.05, 0.95], [1.25, 0.05, 2.0], [1.62, 0.05, 3.0], [1.95, 0.08, 3.55]], 0.036, M.rubber, { segments: 30, radialSegments: 6 });
   pipe(g, [[0.85, 0.4, 0.4], [0.6, 0.1, 0.3], [0.16, 0.08, 0.14]], 0.03, M.rubber, { segments: 14, radialSegments: 6 });
+  [head, anem].forEach((o) => { o.userData.dynamic = true; });
+  mergeStatics(g);
   return { group: g, head, spin, glowMat: glow.material, dishDir };
 }
 
@@ -488,22 +494,28 @@ function buildFlag(M) {
   const geo = new THREE.PlaneGeometry(W, H, SX, SY);
   geo.translate(W / 2 + 0.035, 0.03, 0);
   const base = geo.attributes.position.array.slice();
-  const mat = new THREE.MeshStandardMaterial({ map: makeFlagTexture(), side: THREE.DoubleSide, roughness: 0.86, metalness: 0.0 });
+  const mat = new THREE.MeshStandardMaterial({ map: makeFlagTexture(), roughness: 0.86, metalness: 0.0 });
   const cloth = new THREE.Mesh(geo, mat);
+  // Separate back face with a mirrored print, so ARES-04 reads from both sides.
+  const backMap = mat.map.clone(); backMap.wrapS = THREE.RepeatWrapping; backMap.repeat.x = -1; backMap.needsUpdate = true;
+  const back = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: backMap, side: THREE.BackSide, roughness: 0.86 }));
+  back.receiveShadow = true; cloth.add(back);
   cloth.position.set(0, 2.68, 0);
   cloth.castShadow = true; cloth.receiveShadow = true;
   cloth.name = 'flag-cloth';
   g.add(cloth);
   return {
     group: g,
-    update(time) {
+    // 0.6 kPa of CO₂ hardly moves cloth: a stiffened flag with a slow ripple, livelier in a storm.
+    update(time, storm = 0) {
+      const wind = 1 + storm;
       const p = geo.attributes.position;
       for (let i = 0; i < p.count; i += 1) {
         const x = base[i * 3], y = base[i * 3 + 1];
         const u = clamp((x - 0.035) / W, 0, 1);
         const env = Math.pow(u, 1.15);
-        p.setZ(i, env * (0.13 * Math.sin(x * 4.6 - time * 3.2 + y * 0.9) + 0.045 * Math.sin(x * 8.4 - time * 5.3 + y * 2.0)));
-        p.setY(i, y - env * (0.11 + 0.035 * Math.sin(x * 5.2 - time * 2.6)));
+        p.setZ(i, env * (0.075 * Math.sin(x * 4.6 - time * 0.9 * wind + y * 0.9) + 0.02 * wind * Math.sin(x * 8.4 - time * 1.7 + y * 2.0)));
+        p.setY(i, y - env * (0.05 + 0.012 * wind * Math.sin(x * 5.2 - time * 1.1)));
       }
       p.needsUpdate = true;
       geo.computeVertexNormals();
@@ -522,7 +534,7 @@ function buildSign(M) {
   }
   rbox(g, 1.74, 0.7, 0.07, 0.035, M.metalDark, [0, 1.36, 0.035]);
   rbox(g, 1.78, 0.05, 0.12, 0.02, M.metalOrange, [0, 1.735, 0.035]);
-  plate(g, { title: 'ARES-04', sub: 'ОРАНЖЕРЕЯ · СЕКТОР 04', footnote: 'РАВНИНА УТОПИЯ · 18.4° N 77.4° E', accent: '#ff7a3a' }, 1.64, 0.6, [0, 1.36, 0.078], [0, 0, 0], { titleSize: 88 });
+  plate(g, { title: 'ARES-04', sub: 'ОРАНЖЕРЕЯ · СЕКТОР 04', footnote: 'РАВНИНА УТОПИЯ · 25.1° N 109.9° E', accent: '#ff7a3a' }, 1.64, 0.6, [0, 1.36, 0.078], [0, 0, 0], { titleSize: 88 });
   plate(g, { title: 'БИОРЕГЕНЕРАТИВНЫЙ КОМПЛЕКС · 24/7', sub: '', bg: '#1c1a17', fg: '#f2e8d6', accent: '#8fe6c0', titleSize: 40 }, 1.56, 0.13, [0, 0.93, 0.037], [0, 0, 0]);
   sphere(g, 0.036, M.ledGreen, [0.78, 1.72, 0.11], { widthSeg: 8, heightSeg: 6, cast: false });
   return g;
@@ -559,64 +571,6 @@ function buildLandingLights(M) {
   glow.frustumCulled = false; glow.renderOrder = 6;
   root.add(glow);
   return { group: root, glowMat };
-}
-
-// ---------------------------------------------------------------------------
-// Wind-blown dust — 150 additive motes in one draw call, animated in the shader
-// ---------------------------------------------------------------------------
-const DUST_VERT = [
-  'attribute float aSeed; attribute float aSize;',
-  'uniform float uTime;',
-  'varying float vA;',
-  'void main() {',
-  '  vec3 p = position;',
-  '  float t = uTime;',
-  '  p.x += sin(t * 0.11 + aSeed * 23.0) * 3.4 + sin(t * 0.37 + aSeed * 9.0) * 0.7;',
-  '  p.y += sin(t * 0.42 + aSeed * 31.0) * 0.35 + sin(t * 0.19 + aSeed * 5.0) * 0.3;',
-  '  p.z += cos(t * 0.16 + aSeed * 17.0) * 2.2;',
-  '  vec4 mv = modelViewMatrix * vec4(p, 1.0);',
-  '  gl_Position = projectionMatrix * mv;',
-  '  float d = max(1.0, -mv.z);',
-  '  gl_PointSize = clamp(aSize * 520.0 / d, 1.0, 20.0);',
-  '  float tw = 0.35 + 0.65 * (0.5 + 0.5 * sin(t * (0.6 + aSeed * 1.7) + aSeed * 40.0));',
-  '  vA = tw * smoothstep(0.8, 3.0, d) * (1.0 - smoothstep(34.0, 48.0, d));',
-  '}',
-].join('\n');
-const DUST_FRAG = [
-  'uniform vec3 uColor; uniform float uOpacity; varying float vA;',
-  'void main() {',
-  '  float r = length(gl_PointCoord - 0.5);',
-  '  float a = 1.0 - smoothstep(0.06, 0.5, r);',
-  '  gl_FragColor = vec4(uColor, a * vA * uOpacity);',
-  '  #include <colorspace_fragment>',
-  '}',
-].join('\n');
-
-function buildDust() {
-  const N = 160;
-  const rng = mulberry32(5512);
-  const pos = new Float32Array(N * 3), seed = new Float32Array(N), size = new Float32Array(N);
-  for (let i = 0; i < N; i += 1) {
-    pos[i * 3] = -23 + rng() * 46;
-    pos[i * 3 + 1] = -0.4 + Math.pow(rng(), 1.5) * 7.6;
-    pos[i * 3 + 2] = -27 + rng() * 37;
-    seed[i] = rng();
-    size[i] = 0.07 + Math.pow(rng(), 2) * 0.26;
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  geo.setAttribute('aSeed', new THREE.BufferAttribute(seed, 1));
-  geo.setAttribute('aSize', new THREE.BufferAttribute(size, 1));
-  const mat = new THREE.ShaderMaterial({
-    uniforms: { uTime: { value: 0 }, uColor: { value: new THREE.Color('#ffd6ac') }, uOpacity: { value: 0.55 } },
-    vertexShader: DUST_VERT, fragmentShader: DUST_FRAG,
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
-  });
-  const points = new THREE.Points(geo, mat);
-  points.name = 'mars-dust';
-  points.frustumCulled = false;
-  points.renderOrder = 7;
-  return { points, mat };
 }
 
 // ---------------------------------------------------------------------------
@@ -662,11 +616,14 @@ export function createMars(ctx) {
 
   // --- hardware -------------------------------------------------------------------
   const rover = buildRover(M, foil, panelMat, lampMat, lampRed, glowLamp); root.add(rover.group);
-  root.add(buildSolarFarm(M, panelMat, lampMat));
+  const solar = mergeStatics(buildSolarFarm(M, panelMat, lampMat)); root.add(solar);
   const mast = buildMast(M, dishMat, lampMat); root.add(mast.group);
-  root.add(buildCargo(M, lampMat));
+  root.add(mergeStatics(buildCargo(M, lampMat)));
   const flag = buildFlag(M); root.add(flag.group);
   root.add(buildSign(M));
+  tagInteractive(rover.group, 'rover'); tagInteractive(mast.group, 'comms'); tagInteractive(solar, 'solar');
+  const trip = createRoverTrip(rover);
+  const devil = buildDustDevil(); root.add(devil.points);
   const lights = buildLandingLights(M); root.add(lights.group);
   const dust = buildDust(); root.add(dust.points);
 
@@ -678,27 +635,40 @@ export function createMars(ctx) {
   const GND_DAY = new THREE.Color(0x4a2518), GND_NIGHT = new THREE.Color(0x1a1a2e);
   const FILL_DAY = new THREE.Color(0x9fbce0), FILL_NIGHT = new THREE.Color(0x5b70b0);
   const DUST_DAY = new THREE.Color(0xffd6ac), DUST_NIGHT = new THREE.Color(0x9fb2ff);
+  const PV_CLEAN = new THREE.Color(0xffffff), PV_DUSTY = new THREE.Color(0xc98a5e);
+  let dustClock = 0;
   const sunColT = new THREE.Color(), skyT = new THREE.Color(), gndT = new THREE.Color(), fillT = new THREE.Color(), dustT = new THREE.Color();
-  let nightMix = 0, warmMix = 0;
+  const FOG_DUSK = new THREE.Color(0x6d5a5c), FOG_STORM = new THREE.Color(0x8f5234);
+  const sunV = new THREE.Vector3();
+  let warmMix = 0;
 
   function update(dt, time, state) {
     const mode = state && state.lightMode ? state.lightMode : 'veg';
     const k = 1 - Math.exp(-dt * 2.2);
-    nightMix += ((mode === 'night' ? 1 : 0) - nightMix) * k;
     warmMix += ((mode === 'bloom' ? 1 : 0) - warmMix) * k;
-    const t = nightMix;
+    // The sun follows the local clock, not the lamp programme.
+    const dir = sunDirection(state.clock), storm = state.storm;
+    const day = daylight(state.clock), t = 1 - day;
+    const dusk = Math.exp(-Math.pow((dir[1] - 0.03) / 0.17, 2));
+    const up = dir[1] > -0.02;
+    if (up) sunV.set(dir[0], Math.max(0.05, dir[1]), dir[2]); else sunV.set(-0.45, 0.8, -0.35); // night: skylight stand-in
+    sun.position.copy(sun.target.position).addScaledVector(sunV.normalize(), 40);
 
     // sun, sky fill, hemisphere, fog
-    sun.intensity = lerp(2.2, 0.46, t) * (1 + warmMix * 0.035 * (1 - t));
-    sun.color.copy(sunColT.copy(SUN_DAY).lerp(SUN_BLOOM, warmMix * (1 - t)).lerp(SUN_NIGHT, t));
-    hemi.intensity = lerp(0.42, 0.28, t);
+    const direct = up ? 2.9 * clamp((dir[1] + 0.02) / 0.3, 0, 1) : 0.5 * clamp((-dir[1] - 0.02) / 0.2, 0, 1);
+    sun.intensity = direct * (1 - storm * 0.8);
+    sun.color.copy(sunColT.copy(SUN_DAY).lerp(SUN_BLOOM, warmMix * (1 - t)).lerp(SUN_NIGHT, up ? 0 : 1));
+    hemi.intensity = lerp(0.72, 0.32, t) * (1 - storm * 0.25);
     hemi.color.copy(skyT.copy(SKY_DAY).lerp(SKY_NIGHT, t));
     hemi.groundColor.copy(gndT.copy(GND_DAY).lerp(GND_NIGHT, t));
     fill.intensity = lerp(0.28, 0.2, t);
     fill.color.copy(fillT.copy(FILL_DAY).lerp(FILL_NIGHT, t));
-    scene.fog.color.copy(fogT.copy(FOG_DAY).lerp(FOG_NIGHT, t));
-    scene.fog.density = lerp(0.0075, 0.0082, t);
-    sky.update(t, time, warmMix, scene.fog.color);
+    scene.fog.color.copy(fogT.copy(FOG_DAY).lerp(FOG_DUSK, dusk * 0.7).lerp(FOG_NIGHT, t).lerp(FOG_STORM, storm * (0.25 + 0.65 * day)));
+    scene.fog.density = lerp(0.0075, 0.0082, t) + storm * 0.024;
+    sky.update(t, time, warmMix, scene.fog.color, dir, dusk, storm);
+    panelMat.color.copy(PV_CLEAN).lerp(PV_DUSTY, state.panelDust);
+    trip.update(dt, state);
+    devil.update(dt, time, day * (1 - storm));
 
     // local lamps & practical lights
     const lamp = lerp(1.25, 3.2, t);
@@ -711,9 +681,10 @@ export function createMars(ctx) {
     lights.glowMat.opacity = (0.16 + 0.7 * blinkEnv(M.ledAmber)) * lerp(0.6, 1.0, t);
 
     // dust
-    dust.mat.uniforms.uTime.value = time;
+    dustClock += dt * (1 + storm * 5);
+    dust.mat.uniforms.uTime.value = dustClock;
     dust.mat.uniforms.uColor.value.copy(dustT.copy(DUST_DAY).lerp(DUST_NIGHT, t));
-    dust.mat.uniforms.uOpacity.value = lerp(0.55, 0.42, t);
+    dust.mat.uniforms.uOpacity.value = lerp(0.55, 0.3, t) + storm * 0.5;
 
     // delicate motion: rover body settle, arm, antenna, anemometer, flag
     const breathe = Math.sin(time * 1.25);
@@ -726,13 +697,15 @@ export function createMars(ctx) {
     rover.antenna.rotation.z = Math.sin(time * 0.86 + 1.2) * 0.055;
     mast.spin.rotation.y = time * 2.3 + Math.sin(time * 0.4) * 0.3;
     mast.head.rotation.z = Math.sin(time * 0.43) * 0.008;
-    flag.update(time);
+    flag.update(time, storm);
   }
 
-  update(0, 0, ctx.state || { lightMode: 'veg' });
+  update(0, 0, ctx.state);
 
   return {
     group: root,
+    interactive: [rover.group, mast.group, solar],
+    rover: trip,
     update,
     // exposed for QA / other systems (optional, not part of the required contract)
     lights: { sun, hemi, fill },

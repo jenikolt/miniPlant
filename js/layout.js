@@ -72,6 +72,8 @@ export const HUMIDIFIER = {
   pos: [-8.27, 2.55, 3.22], size: [0.3, 0.82, 0.78],
 };
 
+export const DRONE_DOCK = [2.85, 0, 0.1];
+
 export const TRUSS = {
   y: 5.18,
   z: [-5.02, -1.65, 1.9, 4.9],
@@ -90,12 +92,17 @@ export const INTERACTIVE_ANCHORS = {
   pump: [6.48, 1.3, -2.42],
   console: [0.0, 2.74, -4.5],
   scan: [-3.2, 1.46, 2.78],
+  drone: [2.85, 1.35, 0.1],
+  rover: [-4.8, 1.9, -11.4],
+  comms: [6.7, 4.7, -9.2],
+  solar: [11.9, 1.2, -5.2],
 };
 
 export const CAMERA_PRESETS = {
   overview: { label: 'Обзор', pos: [13.6, 10.9, 19.9], target: [1.0, 1.95, -0.25], fov: 33 },
   garden: { label: 'Грядки', pos: [2.9, 4.55, 10.2], target: [-0.45, 1.35, 1.85], fov: 34 },
   console: { label: 'Пульт', pos: [0.95, 3.3, 4.0], target: [0.0, 1.85, -4.4], fov: 36 },
+  yard: { label: 'Двор', pos: [3.4, 9.8, -34.5], target: [3.3, 0.8, -7.4], fov: 49 },
   mars: { label: 'Марс', pos: [0.9, 2.65, 0.4], target: [-1.25, 3.85, -22.0], fov: 38 },
 };
 

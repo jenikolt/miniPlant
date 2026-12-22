@@ -72,8 +72,8 @@ p, h1, h2, h3 { margin: 0; }
 .stage__shade {
   position: absolute; inset: 0; z-index: 4; pointer-events: none;
   background:
-    linear-gradient(180deg, rgba(7, 5, 4, 0.84) 0%, rgba(7, 5, 4, 0.3) 12%, rgba(7, 5, 4, 0) 24%, rgba(7, 5, 4, 0) 68%, rgba(7, 5, 4, 0.55) 87%, rgba(7, 5, 4, 0.86) 100%),
-    linear-gradient(90deg, rgba(7, 5, 4, 0.86) 0%, rgba(7, 5, 4, 0.62) 12%, rgba(7, 5, 4, 0.3) 24%, rgba(7, 5, 4, 0.04) 38%, rgba(7, 5, 4, 0) 48%, rgba(7, 5, 4, 0) 68%, rgba(7, 5, 4, 0.3) 84%, rgba(7, 5, 4, 0.72) 100%);
+    linear-gradient(180deg, rgba(7, 5, 4, 0.7) 0%, rgba(7, 5, 4, 0.22) 12%, rgba(7, 5, 4, 0) 24%, rgba(7, 5, 4, 0) 68%, rgba(7, 5, 4, 0.26) 87%, rgba(7, 5, 4, 0.62) 100%),
+    linear-gradient(90deg, rgba(7, 5, 4, 0.7) 0%, rgba(7, 5, 4, 0.46) 12%, rgba(7, 5, 4, 0.16) 24%, rgba(7, 5, 4, 0) 34%, rgba(7, 5, 4, 0) 48%, rgba(7, 5, 4, 0) 68%, rgba(7, 5, 4, 0.12) 84%, rgba(7, 5, 4, 0.42) 100%);
 }
 .stage__grain {
   position: absolute; inset: 0; z-index: 5; pointer-events: none; opacity: 0.14;
@@ -82,7 +82,7 @@ p, h1, h2, h3 { margin: 0; }
 }
 .stage__shade::after {
   content: ''; position: absolute; inset: 0;
-  background: radial-gradient(120% 95% at 50% 46%, transparent 52%, rgba(6, 4, 3, 0.55) 100%);
+  background: radial-gradient(120% 95% at 50% 46%, transparent 62%, rgba(6, 4, 3, 0.3) 100%);
 }
 
 /* --------------------------------------------------------------------------

@@ -35,6 +35,12 @@
       <symbol id="i-temp" viewBox="0 0 24 24"><path d="M10 14.5V6a2 2 0 1 1 4 0v8.5a4 4 0 1 1-4 0Z"/><path d="M12 10.2v5.8"/></symbol>
       <symbol id="i-waves" viewBox="0 0 24 24"><path d="M3 8.2c2.2-2 4.3-2 6.5 0s4.3 2 6.5 0 3.5-1.7 5-.7M3 12.6c2.2-2 4.3-2 6.5 0s4.3 2 6.5 0 3.5-1.7 5-.7M3 17c2.2-2 4.3-2 6.5 0s4.3 2 6.5 0 3.5-1.7 5-.7"/></symbol>
       <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 2.8 14.2 9l6.3 2.2-6.3 2.2L12 19.7 9.8 13.4 3.5 11.2 9.8 9Z"/></symbol>
+      <symbol id="i-drone" viewBox="0 0 24 24"><circle cx="5" cy="6.5" r="3"/><circle cx="19" cy="6.5" r="3"/><rect x="8" y="9.5" width="8" height="6" rx="2.6"/><path d="M7.3 8.4 9 10.4M16.7 8.4 15 10.4M10 15.5v3.2M14 15.5v3.2"/></symbol>
+      <symbol id="i-rover" viewBox="0 0 24 24"><path d="M4 13V8.2h11l4 4.8v1.6"/><path d="M3 14.4h18"/><circle cx="6" cy="17.6" r="2"/><circle cx="12" cy="17.6" r="2"/><circle cx="18" cy="17.6" r="2"/></symbol>
+      <symbol id="i-battery" viewBox="0 0 24 24"><rect x="3" y="7.5" width="16" height="9" rx="2.2"/><path d="M21.2 10.6v2.8M11.8 9 9 12.4h3.4L10 15.4"/></symbol>
+      <symbol id="i-storm" viewBox="0 0 24 24"><path d="M4 6h16M6 10h12M8.5 14h8M11 18h4"/></symbol>
+      <symbol id="i-fast" viewBox="0 0 24 24"><path d="m4.5 6.5 7 5.5-7 5.5ZM12.5 6.5l7 5.5-7 5.5Z"/></symbol>
+      <symbol id="i-shell" viewBox="0 0 24 24"><path d="M3.5 18.5v-5a8.5 8.5 0 0 1 17 0v5ZM12 5v13.5M3.8 12.5h16.4"/></symbol>
     </defs>
   </svg>
 
@@ -70,7 +76,7 @@
       </a>
 
       <div class="topbar__status" aria-label="Положение и бортовое время">
-        <span class="status-item status-item--sol"><i class="dot dot--orange"></i>СОЛ 47</span>
+        <span class="status-item status-item--sol"><i class="dot dot--orange"></i>СОЛ&nbsp;<span data-sol>47</span></span>
         <span class="status-sep" aria-hidden="true"></span>
         <span class="status-item status-item--clock"><span id="hud-clock">14:32:08</span><small>LMST</small></span>
         <span class="status-sep" aria-hidden="true"></span>
@@ -86,11 +92,21 @@
       </div>
     </header>
 
+    <section class="solbar" id="solbar" aria-label="Время сола и погода">
+      <label class="solbar__time"><span class="sr-only">Время сола</span>
+        <input id="time-input" type="range" min="0" max="23.98" step="0.02" value="14.53" />
+        <span class="solbar__ticks" aria-hidden="true"><i>00</i><i>06</i><i>12</i><i>18</i><i>24</i></span>
+      </label>
+      <button class="sol-btn" type="button" data-dock="fast" aria-pressed="false" aria-label="Ускорить время" title="Сол за 96 секунд (T)"><svg class="icon"><use href="#i-fast"/></svg></button>
+      <button class="sol-btn" type="button" data-dock="storm" aria-pressed="false" aria-label="Пыльная буря" title="Пыльная буря (B)"><svg class="icon"><use href="#i-storm"/></svg></button>
+      <button class="sol-btn" type="button" data-dock="shell" aria-pressed="false" aria-label="Показать гермооболочку" title="Гермооболочка (G)"><svg class="icon"><use href="#i-shell"/></svg></button>
+    </section>
+
     <aside class="rail rail--left" aria-label="Телеметрия и журнал смены">
       <section class="hero" aria-labelledby="hero-title">
-        <p class="eyebrow"><span class="eyebrow__line" aria-hidden="true"></span>Гидропонная оранжерея · Sol 47</p>
+        <p class="eyebrow"><span class="eyebrow__line" aria-hidden="true"></span>Гидропонная оранжерея · Sol <span data-sol>47</span></p>
         <h1 id="hero-title">Жизнь<br /><span>вне Земли</span></h1>
-        <p class="hero__lead">Замкнутая экосистема под давлением: 45 растений, семь контуров и немного марсианской пыли за стеклом.</p>
+        <p class="hero__lead">Замкнутая экосистема под давлением: 45 растений, пять зон и немного марсианской пыли за стеклом.</p>
       </section>
 
       <section class="glass telemetry" aria-label="Параметры среды">
@@ -124,6 +140,9 @@
           <div><span>pH раствора</span><strong data-value="ph">6.12</strong></div>
           <div><span>EC · питание</span><strong><span data-value="ec">1.82</span><small>mS</small></strong></div>
           <div><span>CO₂ воздуха</span><strong><span data-value="co2">842</span><small>ppm</small></strong></div>
+          <div><span>Батарея</span><strong><span data-value="battery">82</span><small>%</small></strong></div>
+          <div><span>Солнце</span><strong><span data-value="solar">3.4</span><small>кВт</small></strong></div>
+          <div><span>Расход</span><strong><span data-value="load">2.9</span><small>кВт</small></strong></div>
         </div>
         <footer class="telemetry__foot"><i class="pulse-dot"></i><span id="env-status">Контуры стабильны · цель 22 °C / 68%</span></footer>
       </section>
@@ -131,7 +150,7 @@
       <section class="glass journal" aria-label="Журнал смены">
         <header class="panel-head">
           <span class="panel-title">Журнал смены</span>
-          <span class="panel-meta" id="log-count">03 записи</span>
+          <span class="panel-meta">Урожай <b id="basket-kg">0.00</b> кг · <span id="log-count">03 записи</span></span>
         </header>
         <ul class="log-list" id="log-list"></ul>
       </section>
@@ -157,7 +176,7 @@
     <div class="view-caption" id="view-caption" aria-hidden="true">
       <span class="eyebrow"><span class="eyebrow__line"></span>За окном · ARES-04</span>
       <strong>Равнина Утопия</strong>
-      <p>18.4° N · 77.4° E · видимость 4.2 км. <b>Ровер «Тополь»</b> на внешнем контуре, солнечная ферма и мачта связи — по правому борту.</p>
+      <p>25.1° N · 109.9° E · видимость 4.2 км. <b>Ровер «Тополь»</b> на внешнем контуре, солнечная ферма и мачта связи — по правому борту.</p>
     </div>
 
     <div class="controls-hint" aria-hidden="true">
@@ -183,6 +202,7 @@
         <button class="dock-cam" type="button" data-camera="garden" title="Грядки (2)"><span class="dock-cam__key">2</span>Грядки</button>
         <button class="dock-cam" type="button" data-camera="console" title="Пульт (3)"><span class="dock-cam__key">3</span>Пульт</button>
         <button class="dock-cam" type="button" data-camera="mars" title="Марс (4)"><span class="dock-cam__key">4</span>Марс</button>
+        <button class="dock-cam" type="button" data-camera="yard" title="Двор (5)"><span class="dock-cam__key">5</span>Двор</button>
       </div>
       <span class="dock-sep" aria-hidden="true"></span>
       <button class="dock-btn dock-btn--tour is-active" type="button" data-dock="tour" aria-pressed="true" aria-label="Автоматический облёт камеры" title="Автооблёт (пробел)">
@@ -198,7 +218,7 @@
       <div class="intro__inner">
         <header class="intro__top">
           <span class="eyebrow"><span class="eyebrow__line" aria-hidden="true"></span>ARES-04 · HYDROPONIC HABITAT</span>
-          <span class="intro__coord">18.4° N · 77.4° E</span>
+          <span class="intro__coord">25.1° N · 109.9° E</span>
         </header>
         <div class="intro__center">
           <div class="intro__mark" aria-hidden="true">

@@ -3,7 +3,9 @@
 
 import * as THREE from 'three';
 import * as G from '../core/geometry.js';
-import { ROOM, WINDOW, RACK } from '../layout.js';
+import { ROOM, WINDOW } from '../layout.js';
+
+const WALL_TILE = 2.68; // one texture tile = 2 x 2 panels of 1.34 m
 
 export function createHabitat(ctx) {
   const M = ctx.materials;
@@ -15,7 +17,12 @@ export function createHabitat(ctx) {
   buildCutawayFrame(group, M);
   buildUnderbelly(group, M);
   buildFloorDetails(group, M);
-  return { group, update() {} };
+  const walls = group.children.filter((o) => o.name === 'back-wall' || o.name === 'left-wall');
+  G.mergeStatics(group, walls);
+  // Walls stop the pointer: hardware outside is only clickable through the glass.
+  walls.forEach((w) => w.traverse((o) => { if (o.isMesh && !o.material.transparent) o.userData.occluder = true; }));
+  const shell = buildShell(ctx.scene);
+  return { group, walls, shell, update(dt, time, state) { shell.update(dt, state); } };
 }
 
 // ---------------------------------------------------------------------------
@@ -41,14 +48,13 @@ function buildDeck(root, M) {
   G.box(deck, 0.035, 0.012, 10.35, M.metalOrange, [8.25, 0.012, 0.1], { cast: false });
 
   // Production plate on the front cut face.
-  G.decal(deck, 'MINIPLANT · ARES-04', 3.5, 0.3, {
+  G.decal(deck, 'MINIPLANT · ARES-04 · РАЗРЕЗ А–А', 4.6, 0.3, {
     pos: [-0.2, -0.09, 5.903], bg: '#191b19', fg: '#f1e9db', accent: '#ff7a3a',
-    sub: 'SECTION A–A · HABITAT PRESSURE SHELL', footnote: 'MASS 18.4 T · ALT 2.31 KM · SOL 47',
-    titleSize: 44, hazard: false, glow: 0.22,
+    titleSize: 60, hazard: false, glow: 0.22,
   });
   // Small hazard badge on the deck near the entry gap.
-  G.decal(deck, { title: 'ВЫХОД', sub: 'EVA HATCH · KEEP CLEAR' }, 1.15, 0.42, {
-    pos: [7.7, 0.018, 5.05], rot: [-Math.PI / 2, 0, 0], bg: '#f2ae3d', fg: '#1a1714', accent: '#1a1714', titleSize: 52, style: 'sticker',
+  G.decal(deck, { title: 'ВЫХОД', sub: 'EVA HATCH · KEEP CLEAR' }, 0.86, 0.32, {
+    pos: [7.98, 0.03, 4.98], rot: [-Math.PI / 2, 0, 0], bg: '#f2ae3d', fg: '#1a1714', accent: '#1a1714', titleSize: 52, style: 'sticker',
   });
 }
 
@@ -61,11 +67,11 @@ function buildBackWall(root, M) {
   const win = WINDOW;
 
   // Left and right structural pillars.
-  G.box(wall, 2.12, ROOM.height, 0.36, M.wall, [-7.34, 2.675, zc], {});
-  G.box(wall, 2.48, ROOM.height, 0.36, M.wall, [7.48, 2.675, zc], {});
+  G.worldUV(G.box(wall, 2.12, ROOM.height, 0.36, M.wall, [-7.34, 2.675, zc], {}), WALL_TILE);
+  G.worldUV(G.box(wall, 2.48, ROOM.height, 0.36, M.wall, [7.48, 2.675, zc], {}), WALL_TILE);
   // Dado under the window and header above it.
-  G.box(wall, 12.56, win.y1, 0.36, M.wall, [0, win.y1 / 2, zc], {});
-  G.box(wall, 12.56, ROOM.height - win.y2, 0.36, M.wall, [0, (ROOM.height + win.y2) / 2, zc], {});
+  G.worldUV(G.box(wall, 12.56, win.y1, 0.36, M.wall, [0, win.y1 / 2, zc], {}), WALL_TILE);
+  G.worldUV(G.box(wall, 12.56, ROOM.height - win.y2, 0.36, M.wall, [0, (ROOM.height + win.y2) / 2, zc], {}), WALL_TILE);
 
   // Baseboard and dado trim on the interior side.
   G.box(wall, 2.0, 0.16, 0.05, M.metalDark, [-7.33, 0.08, -5.175], {});
@@ -126,15 +132,15 @@ function buildBackWall(root, M) {
   });
 
   // Header sign: backlit plate above the window.
-  G.rbox(wall, 5.3, 0.62, 0.1, 0.06, M.metalBlack, [0, 4.84, -5.155], {});
-  G.decal(wall, 'ORBITAL GREENHOUSE', 5.04, 0.5, {
-    pos: [0, 4.84, -5.099], bg: '#131715', fg: '#f5eee1', accent: '#ff7a3a',
-    sub: 'ARES-04 · BIOREGENERATIVE LIFE SUPPORT', titleSize: 46, glow: 0.22,
+  G.rbox(wall, 5.3, 0.62, 0.1, 0.06, M.metalBlack, [0, 4.72, -5.155], {});
+  G.decal(wall, 'ОРАНЖЕРЕЯ «АРЕС-04»', 5.04, 0.5, {
+    pos: [0, 4.72, -5.099], bg: '#131715', fg: '#f5eee1', accent: '#ff7a3a',
+    sub: 'BIOREGENERATIVE LIFE SUPPORT · UTOPIA PLANITIA', titleSize: 78, glow: 0.22,
   });
 
   // Right pillar: O2 generation board.
   G.rbox(wall, 1.52, 1.2, 0.07, 0.06, M.metalBlack, [7.38, 3.52, -5.165], {});
-  G.decal(wall, 'O₂ GENERATION', 1.36, 0.45, {
+  G.decal(wall, 'ГЕНЕРАЦИЯ O₂', 1.36, 0.45, {
     pos: [7.38, 3.78, -5.123], bg: '#151b18', fg: '#f3ecdf', accent: '#8fe7a9', sub: 'BIOREACTOR · 20.8%', titleSize: 38, glow: 0.2,
   });
   for (let k = 0; k < 5; k += 1) {
@@ -143,8 +149,8 @@ function buildBackWall(root, M) {
   G.decal(wall, '22.4 °C', 0.6, 0.24, { pos: [7.56, 3.26, -5.12], bg: '#151b18', fg: '#ffbf6e', accent: '#151b18', titleSize: 48, border: false });
   // Right pillar lower technical plate.
   G.rbox(wall, 1.5, 0.72, 0.06, 0.05, M.metalCream, [7.4, 2.34, -5.165], {});
-  G.decal(wall, 'WATER LOOP', 1.34, 0.48, {
-    pos: [7.4, 2.34, -5.127], bg: '#e9e1cf', fg: '#24201b', accent: '#2a8b8c', sub: 'RECLAIM 94.2% · LOOP B', titleSize: 42, glow: 0.06,
+  G.decal(wall, 'ВОДНЫЙ КОНТУР', 1.34, 0.48, {
+    pos: [7.4, 2.34, -5.127], bg: '#e9e1cf', fg: '#24201b', accent: '#2a8b8c', sub: 'ВОЗВРАТ 94.2% · КОНТУР B', titleSize: 42, glow: 0.06,
   });
   // Right pillar accent stripe + rivets.
   G.box(wall, 0.07, 4.6, 0.04, M.metalOrange, [8.19, 2.7, -5.17], {});
@@ -169,7 +175,7 @@ function buildBackWall(root, M) {
 function buildLeftWall(root, M) {
   const wall = G.group(root, 'left-wall');
   const faceX = -8.32;
-  G.box(wall, 0.38, ROOM.height, 11.36, M.wall, [faceX - 0.19, 2.675, 0.12], {});
+  G.worldUV(G.box(wall, 0.38, ROOM.height, 11.36, M.wall, [faceX - 0.19, 2.675, 0.12], {}), WALL_TILE);
   // Baseboard and an orange reveal line.
   G.box(wall, 0.07, 0.18, 11.1, M.metalDark, [faceX + 0.035, 0.09, 0.12], {});
   G.box(wall, 0.025, 0.03, 11.1, M.metalOrange, [faceX + 0.072, 0.195, 0.12], { cast: false });
@@ -240,9 +246,6 @@ function buildCutawayFrame(root, M) {
     G.rbox(frame, 0.3, 0.16, 0.34, 0.04, M.metalOrange, [8.4, 0.08, z], {});
     G.rbox(frame, 0.28, 0.14, 0.3, 0.035, M.metalBlack, [8.4, 5.4, z], {});
     G.box(frame, 0.035, 4.7, 0.05, M.metalOrange, [8.3, 2.55, z + 0.075], {});
-    // diagonal brace towards truss
-    G.box(frame, 0.07, 1.2, 0.07, M.metalDark, [8.05, 5.62, z], { rotZ: 0.68 });
-    G.box(frame, 0.07, 1.2, 0.07, M.metalDark, [-8.0, 5.62, z], { rotZ: -0.68 });
   });
   // Side top beams and right-edge eave.
   G.box(frame, 0.16, 0.18, 11.2, M.metalBlack, [-8.26, 5.25, 0.18], {});
@@ -275,7 +278,9 @@ function buildCutawayFrame(root, M) {
   makeRail(-8.18, 5.6, -3.95, 5.6);
   makeRail(4.55, 5.6, 8.42, 5.6);
   makeRail(8.46, -4.75, 8.46, -2.05);
-  makeRail(8.46, 2.25, 8.46, 5.5);
+  // Gap at z 3.8…4.76 leaves the EVA steps free.
+  makeRail(8.46, 2.25, 8.46, 3.8);
+  makeRail(8.46, 4.76, 8.46, 5.5);
 
   // Overhead service cable bundle sagging along the left top.
   G.pipe(frame, [[-8.2, 5.02, 4.8], [-7.6, 4.82, 3.0], [-6.5, 4.92, 1.2], [-5.6, 4.86, -0.8]], 0.022, M.rubber, { cast: false });
@@ -307,9 +312,9 @@ function buildUnderbelly(root, M) {
     G.cyl(belly, 0.055, 0.055, 0.07, M.metalOrange, [x - 0.2, -0.31, 5.73], { rot: [Math.PI / 2, 0, 0], segments: 10 });
   });
   // Small service tank under the front-right corner.
-  G.cyl(belly, 0.21, 0.21, 0.72, M.metalCream, [5.7, -0.55, 5.68], { rot: [0, Math.PI / 2, 0], segments: 18 });
-  G.cyl(belly, 0.23, 0.23, 0.06, M.metalOrange, [5.36, -0.55, 5.68], { rot: [0, Math.PI / 2, 0], segments: 18 });
-  G.cyl(belly, 0.23, 0.23, 0.06, M.metalOrange, [6.04, -0.55, 5.68], { rot: [0, Math.PI / 2, 0], segments: 18 });
+  G.cyl(belly, 0.21, 0.21, 0.72, M.metalCream, [5.7, -0.55, 5.68], { rot: [0, 0, Math.PI / 2], segments: 18 });
+  G.cyl(belly, 0.23, 0.23, 0.06, M.metalOrange, [5.36, -0.55, 5.68], { rot: [0, 0, Math.PI / 2], segments: 18 });
+  G.cyl(belly, 0.23, 0.23, 0.06, M.metalOrange, [6.04, -0.55, 5.68], { rot: [0, 0, Math.PI / 2], segments: 18 });
   // Exterior stencil on the hull.
   G.decal(belly, 'ARES-04', 0.9, 0.24, { pos: [7.28, -0.4, 5.694], bg: '#b8ab97', fg: '#25221d', accent: '#ff7a3a', titleSize: 54, border: false, style: 'sticker' });
 
@@ -330,12 +335,16 @@ function buildUnderbelly(root, M) {
 
   // Entry steps on the open right side (leading down to the regolith).
   const steps = G.group(belly, 'entry-steps', [8.48, 0, 4.28]);
-  for (let k = 0; k < 5; k += 1) {
-    G.rbox(steps, 0.72, 0.07, 0.34, 0.02, M.grate, [0.38 + k * 0.23, -0.08 - k * 0.175, 0], {});
-    G.box(steps, 0.66, 0.025, 0.05, M.metalOrange, [0.38 + k * 0.23, -0.035 - k * 0.175, -0.16], {});
+  for (let k = 0; k < 4; k += 1) {
+    const x = 0.36 + k * 0.27, y = -0.17 - k * 0.17;
+    G.rbox(steps, 0.29, 0.05, 0.86, 0.015, M.grate, [x, y, 0], {});
+    G.box(steps, 0.035, 0.055, 0.86, M.metalOrange, [x + 0.14, y, 0], {});
   }
-  G.pipe(steps, [[0.0, 0.48, -0.2], [0.48, 0.1, -0.2], [1.1, -0.58, -0.2], [1.42, -0.8, -0.2]], 0.028, M.metalMid, { cast: true });
-  G.pipe(steps, [[0.0, 0.48, 0.2], [0.48, 0.1, 0.2], [1.1, -0.58, 0.2], [1.42, -0.8, 0.2]], 0.028, M.metalMid, { cast: true });
+  for (const sz of [-0.45, 0.45]) {
+    G.pipe(steps, [[0.2, -0.08, sz], [0.75, -0.42, sz], [1.32, -0.8, sz]], 0.035, M.metalDark, { cast: true });
+    G.pipe(steps, [[0.02, 0.7, sz], [0.36, 0.62, sz], [1.18, 0.1, sz], [1.3, -0.12, sz], [1.3, -0.82, sz]], 0.022, M.metalOrange, { cast: true });
+    G.cyl(steps, 0.018, 0.018, 0.78, M.metalMid, [0.63, 0.06, sz], { segments: 8 });
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -364,4 +373,44 @@ function buildFloorDetails(root, M) {
       G.box(det, 0.05, 0.008, 0.34, M.metalYellow, [2.35 + side * 0.13, 0.014, z], { rotY: side * -0.62, cast: false, receive: false });
     }
   }
+}
+
+// ---------------------------------------------------------------------------
+// The pressure shell that the cutaway view removes: roof, front and right glazing.
+// Hidden by default, fades in with state.shell so the module can be shown sealed.
+// ---------------------------------------------------------------------------
+function buildShell(scene) {
+  const g = G.group(scene, 'pressure-shell');
+  const glass = new THREE.MeshStandardMaterial({ color: 0xbfe7e8, transparent: true, opacity: 0, roughness: 0.08, metalness: 0.1, side: THREE.DoubleSide, depthWrite: false });
+  const frame = new THREE.MeshStandardMaterial({ color: 0x39413f, transparent: true, opacity: 0, roughness: 0.45, metalness: 0.6 });
+  const o = { cast: false, receive: false };
+  const X1 = -8.35, X2 = 8.55, Z1 = -5.2, Z2 = 5.72, Y1 = 0.1, Y2 = 5.42;
+  const cx = (X1 + X2) / 2, cz = (Z1 + Z2) / 2, w = X2 - X1, d = Z2 - Z1, h = Y2 - Y1;
+  G.plane(g, w, h, glass, [cx, (Y1 + Y2) / 2, Z2], { ...o, renderOrder: 11 });
+  G.plane(g, d, h, glass, [X2, (Y1 + Y2) / 2, cz], { ...o, rot: [0, Math.PI / 2, 0], renderOrder: 11 });
+  G.plane(g, w, d, glass, [cx, Y2, cz], { ...o, rot: [-Math.PI / 2, 0, 0], renderOrder: 11 });
+  for (let i = 0; i <= 6; i += 1) {
+    const x = X1 + (w * i) / 6;
+    G.box(g, 0.07, h, 0.07, frame, [x, (Y1 + Y2) / 2, Z2], o);
+    G.box(g, 0.07, 0.07, d, frame, [x, Y2, cz], o);
+  }
+  for (let i = 0; i < 4; i += 1) {
+    const z = Z1 + (d * i) / 4;
+    G.box(g, 0.07, h, 0.07, frame, [X2, (Y1 + Y2) / 2, z], o);
+    G.box(g, w, 0.07, 0.07, frame, [cx, Y2, z], o);
+  }
+  for (const y of [Y1, 2.75, Y2]) {
+    G.box(g, w, 0.07, 0.07, frame, [cx, y, Z2], o);
+    G.box(g, 0.07, 0.07, d, frame, [X2, y, cz], o);
+  }
+  let k = 0;
+  g.visible = false;
+  return {
+    group: g,
+    update(dt, state) {
+      k += ((state.shell ? 1 : 0) - k) * (1 - Math.exp(-dt * 5));
+      g.visible = k > 0.01;
+      glass.opacity = k * 0.13; frame.opacity = k;
+    },
+  };
 }

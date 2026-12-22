@@ -2,6 +2,7 @@
 // Run: node tools/qa.mjs              (HTTP flow; auto-starts server if needed)
 //      node tools/qa.mjs --file       (same flow against file://index.html; no server)
 //      node tools/qa.mjs --standalone (same flow against file://miniplant-standalone.html)
+// Desktop, simulation and mobile flows run at the same time in separate contexts.
 //      node tools/qa.mjs --layout     (layout-only check at QA_W x QA_H, set QA_PREFIX)
 // Set QA_NOSHOT=1 to skip screenshot files. Requires Chrome/Edge installed.
 import { chromium } from 'playwright-core';
@@ -68,6 +69,7 @@ const browser = await chromium.launch({
 });
 
 function wire(page, tag) {
+  page.setDefaultTimeout(8000); // a blocked click fails fast
   page.on('console', (m) => {
     if (m.type() === 'error') report.consoleErrors.push(tag + ': ' + m.text());
   });
@@ -146,6 +148,7 @@ if (LAYOUT_ONLY) {
 // =============================================================================
 // Full desktop scenario
 // =============================================================================
+async function desktopFlow() {
 console.log('\n=== DESKTOP 1440x900 ===');
 const dctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
 const page = await dctx.newPage(); wire(page, 'desktop');
@@ -173,7 +176,7 @@ report.data.initial = info;
 console.log('INFO ' + JSON.stringify(info));
 check('world ready and intro dismissed', info.introDone);
 check('45 plants planted', info.plants === 45, 'got ' + info.plants);
-check('5 hotspots rendered', info.hotspots === 5, 'got ' + info.hotspots);
+check('9 hotspots rendered', info.hotspots === 9, 'got ' + info.hotspots);
 check('9 species buttons rendered', info.speciesButtons === 9, 'got ' + info.speciesButtons);
 check('three screens registered', info.hydroSites === 3, 'got ' + info.hydroSites);
 check('no page errors during boot', report.pageErrors.length === 0, report.pageErrors.join(' | '));
@@ -356,9 +359,12 @@ check('no failed requests during desktop flow', report.requestsFailed.length ===
 await grab(page, '13-after-drag');
 await page.close(); await dctx.close();
 
+}
+
 // =============================================================================
 // Mobile scenario
 // =============================================================================
+async function mobileFlow() {
 console.log('\n=== MOBILE 390x844 ===');
 const mctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1' });
 const mp = await mctx.newPage(); wire(mp, 'mobile');
@@ -389,6 +395,8 @@ console.log('MLAYOUT ' + JSON.stringify(mlayout));
 check('mobile: no horizontal overflow', mlayout.docW <= mlayout.vw + 1, mlayout.docW + ' vs ' + mlayout.vw);
 check('mobile: telemetry inside viewport', mlayout.telemetry.x >= 0 && mlayout.telemetry.right <= mlayout.vw + 1 && mlayout.telemetry.y >= 50, JSON.stringify(mlayout.telemetry));
 check('mobile: dock inside viewport', mlayout.dock.x >= 0 && mlayout.dock.right <= mlayout.vw + 1 && mlayout.dock.bottom <= mlayout.vh + 1, JSON.stringify(mlayout.dock));
+const tourBox = await mp.locator('[data-dock="tour"]').boundingBox();
+check('mobile: every dock button fits', tourBox && tourBox.x + tourBox.width <= mlayout.dock.right, JSON.stringify(tourBox));
 check('mobile: inspector hidden until selection', mlayout.inspectorVisible === false);
 check('mobile: at least 3 hotspots on-screen', mlayout.hotspots.filter((h) => !h.hidden && h.x >= 0 && h.right <= mlayout.vw).length >= 3, mlayout.hotspots.map((h) => h.id + ':' + (h.hidden ? 'hid' : h.x + ',' + h.y)).join(' '));
 
@@ -423,6 +431,97 @@ check('mobile: pump dock focuses station and opens card', mst.pumpActive === tru
 await grab(mp, 'm-05-pump');
 check('no page errors during mobile flow', report.pageErrors.length === 0, report.pageErrors.join(' | '));
 await mp.close(); await mctx.close();
+}
+
+// =============================================================================
+// Simulation: time of sol, photoperiod, storm, harvest, drone, rover, comms, hover on fixtures
+// =============================================================================
+async function simulationFlow() {
+  const sctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+  const p = await sctx.newPage(); wire(p, 'sim');
+  await p.goto(BASE_URL, { waitUntil: 'domcontentloaded' });
+  await waitReady(p);
+  const get = (fn, arg) => p.evaluate(fn, arg);
+  const until = (fn, ms) => p.waitForFunction(fn, null, { timeout: ms }).then(() => true, () => false);
+  const setTime = (h) => get((v) => { const el = document.getElementById('time-input'); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); }, h);
+
+  // Regression: hovering any fixture used to throw a ReferenceError.
+  const spot = await get(() => {
+    const M = window.__MINIPLANT__;
+    for (let y = 120; y < innerHeight - 110; y += 14) for (let x = 350; x < 1090; x += 14) {
+      if (document.elementFromPoint(x, y) !== M.renderer.domElement) continue;
+      const k = M.pickAt(x, y); if (k && k.kind === 'interactive') return { x, y, id: k.id };
+    }
+    return null;
+  });
+  check('sim: raycast finds a fixture', !!spot, JSON.stringify(spot));
+  if (spot) {
+    await p.mouse.move(spot.x, spot.y); await sleep(450);
+    const tip = await get(() => ({ vis: document.getElementById('hover-tip').classList.contains('is-visible'), text: document.getElementById('hover-tip-text').textContent }));
+    check('sim: fixture tooltip appears', tip.vis && tip.text.length > 3, JSON.stringify(tip));
+    await p.mouse.move(720, 890);
+  }
+
+  await setTime(17.2); await sleep(900);
+  let s = await get(() => { const m = window.__MINIPLANT__.state; return { clock: m.clock / 3600, light: m.lightMode }; });
+  check('sim: slider sets local time, lamps keep their mode', Math.abs(s.clock - 17.2) < 0.1 && s.light === 'veg', JSON.stringify(s));
+  await p.locator('[data-camera="mars"]').click(); await cameraSettled(p); await sleep(400);
+  await grab(p, '14-sunset');
+  await p.locator('[data-camera="overview"]').click(); await cameraSettled(p);
+  await setTime(23.6); await sleep(1500);
+  s = await get(() => { const m = window.__MINIPLANT__.state; return { light: m.lightMode, solar: m.energy.solar }; });
+  check('sim: photoperiod dims lamps at 23:00, no solar power', s.light === 'night' && s.solar === 0, JSON.stringify(s));
+  await grab(p, '15-night-sol');
+  await get(() => { window.__MINIPLANT__.state.clock = 86395; });
+  check('sim: sol counter increments at midnight', await until(() => window.__MINIPLANT__.state.sol === 48 && document.querySelector('[data-sol]').textContent === '48', 6000));
+  await setTime(12.5); await sleep(500);
+  check('sim: lamps return in the morning', await until(() => window.__MINIPLANT__.state.lightMode === 'veg', 3000));
+
+  const clear = await get(() => window.__MINIPLANT__.state.energy.solar);
+  await p.locator('[data-dock="storm"]').click(); await p.locator('[data-dock="shell"]').click(); await sleep(4000);
+  const storm = await get(() => { const m = window.__MINIPLANT__; return { solar: m.state.energy.solar, shell: m.world.habitat.shell.group.visible }; });
+  check('sim: storm cuts solar output', storm.solar < clear * 0.4, clear.toFixed(2) + ' -> ' + storm.solar.toFixed(2) + ' kW');
+  check('sim: pressure shell is shown', storm.shell === true);
+  await grab(p, '16-storm-shell');
+  await p.locator('[data-dock="storm"]').click(); await p.locator('[data-dock="shell"]').click();
+
+  // Harvest a ripe plant with the drone.
+  await get(() => { const M = window.__MINIPLANT__; M.state.plants['raft-0-1'].growth = 1; M.actions.onSpecies('lettuce-red'); });
+  await cameraSettled(p); await sleep(300);
+  const id = await get(() => { const m = window.__MINIPLANT__.state; m.plants[m.selectedId].growth = 1; return m.selectedId; });
+  await sleep(500);
+  await p.locator('[data-action="harvest"]').click();
+  const picked = await until(() => window.__MINIPLANT__.state.basket.count === 1, 12000);
+  const crop = await get((i) => { const m = window.__MINIPLANT__.state; return { kg: m.basket.kg, growth: m.plants[i].growth, hud: document.getElementById('basket-kg').textContent }; }, id);
+  check('sim: drone harvests the plant and it regrows', picked && crop.kg > 0.05 && crop.growth < 0.4, JSON.stringify(crop));
+  await sleep(400);
+  await grab(p, '17-drone-harvest');
+  await p.locator('[data-action="close"]').click(); await sleep(300);
+
+  // Yard: rover sortie, Earth message, panel cleaning.
+  await p.locator('[data-camera="yard"]').click(); await cameraSettled(p); await sleep(500);
+  const yard = await get(() => [...document.querySelectorAll('.hotspot:not(.is-hidden)')].map((e) => e.dataset.hotspot).sort().join());
+  check('sim: yard view shows only outdoor hotspots', yard === 'comms,rover,solar', yard);
+  await grab(p, '18-yard');
+  await p.locator('[data-hotspot="solar"]').click(); await sleep(400);
+  check('sim: panels are cleaned', await get(() => window.__MINIPLANT__.state.panelDust < 0.1));
+  await p.locator('[data-hotspot="comms"]').click(); await sleep(300);
+  check('sim: report is on its way to Earth', await get(() => window.__MINIPLANT__.state.messages.length === 1));
+  const z0 = await get(() => window.__MINIPLANT__.world.mars.rover.position.z);
+  await p.locator('[data-hotspot="rover"]').click(); await sleep(300);
+  await p.locator('[data-dock="fast"]').click();
+  check('sim: Earth answers after 24 simulated minutes', await until(() => window.__MINIPLANT__.state.log.some((l) => l.text.startsWith('Земля:')), 15000));
+  await sleep(1500);
+  const z1 = await get(() => window.__MINIPLANT__.world.mars.rover.position.z);
+  check('sim: rover drives away', z1 < z0 - 2, z0.toFixed(1) + ' -> ' + z1.toFixed(1));
+  check('sim: rover returns to its bay', await until(() => window.__MINIPLANT__.world.mars.rover.mode === 'park', 45000));
+  check('no page errors during simulation flow', report.pageErrors.length === 0, report.pageErrors.join(' | '));
+  await p.close(); await sctx.close();
+}
+
+// A flow that throws is one failed check; the others still finish.
+const guard = (name, flow) => flow().catch((e) => check(name + ' flow completed', false, e.message.split('\n')[0]));
+await Promise.all([guard('desktop', desktopFlow), guard('simulation', simulationFlow), guard('mobile', mobileFlow)]);
 
 await browser.close();
 report.finishedAt = new Date().toISOString();

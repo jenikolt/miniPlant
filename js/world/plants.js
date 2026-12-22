@@ -57,6 +57,9 @@ export function createPlants(ctx) {
 
     // de-synchronise the sway; a faster, weaker second harmonic keeps it organic rather than metronomic
     swayers.push({
+      id: site.id,
+      foliage: model.sway.children.filter((m) => m.userData.channel !== 'cup'),
+      shown: -1,
       sway: model.sway,
       ax: model.swayCfg.ax,
       az: model.swayCfg.az,
@@ -85,10 +88,18 @@ export function createPlants(ctx) {
     const boost = state && state.mistBoost ? 1.38 : 1;
     for (let i = 0; i < swayers.length; i += 1) {
       const s = swayers[i];
+      const live = state && state.plants ? state.plants[s.id] : null;
+      const wilt = live ? Math.max(0, 0.3 - live.water) * 1.1 : 0;
+      if (live) {
+        // Foliage scales with growth; the net cup stays put.
+        const target = 0.26 + 0.74 * live.growth;
+        s.shown = s.shown < 0 ? target : s.shown + (target - s.shown) * (1 - Math.exp(-d * 3.5));
+        for (const m of s.foliage) m.scale.set(s.shown, s.shown * (1 - wilt * 0.55), s.shown);
+      }
       const a = t * s.speed + s.phase;
       const b = t * s.speed * s.h2 + s.p2;
       const c = t * s.speed * 0.63 + s.p3;
-      s.sway.rotation.x = (Math.sin(a) * 0.76 + Math.sin(b) * 0.24) * s.ax * boost;
+      s.sway.rotation.x = (Math.sin(a) * 0.76 + Math.sin(b) * 0.24) * s.ax * boost + wilt;
       s.sway.rotation.z = (Math.sin(a * 0.83 + 1.7) * 0.72 + Math.sin(b * 0.91 + 0.6) * 0.28) * s.az * boost;
       s.sway.rotation.y = (Math.sin(c) * 0.8 + Math.sin(a * 1.3 + 0.4) * 0.2) * s.ay * boost;
     }

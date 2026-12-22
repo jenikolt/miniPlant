@@ -8,7 +8,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-import { LIGHT_MODES, SPECIES } from './config.js';
+import { LIGHT_MODES, SPECIES, INTERACTIVE } from './config.js';
 import { SITES, CAMERA_PRESETS } from './layout.js';
 import { formatClock, createState, stepEnvironment, pushLog } from './state.js';
 import * as TX from './core/textures.js';
@@ -20,11 +20,13 @@ import { createHabitat } from './world/habitat.js';
 import { createHydroponics } from './world/hydroponics.js';
 import { createPlants } from './world/plants.js';
 import { createProps } from './world/props.js';
+import { createOperations } from './operations.js';
 import { createLighting } from './world/lighting.js';
+import { createBaked } from './world/baked.js';
+import { createDrone } from './world/drone.js';
 import { initHUD } from './ui/hud.js';
 import { createInteractions } from './ui/interactions.js';
 
-const CAMERA_ORDER = ['overview', 'garden', 'console', 'mars'];
 const SITE_BY_ID = new Map(SITES.map((s) => [s.id, s]));
 const ZONE_PRIORITY = { raft: 0, gutter: 1, tower: 2, rack: 3, tomato: 4 };
 const SCAN_ORDER = [...SITES].sort((a, b) => (ZONE_PRIORITY[a.zone] - ZONE_PRIORITY[b.zone]));
@@ -32,7 +34,7 @@ const LIGHT_ORDER = ['veg', 'bloom', 'night'];
 const LIGHT_TOAST = {
   veg: 'Спектр: Вегетация · розовый контур',
   bloom: 'Спектр: Цветение · янтарный контур',
-  night: 'Ночной режим · дежурный синий свет',
+  night: 'Дежурный режим · синий контур',
 };
 const ZONE_NAMES = { rack: 'стеллаж', raft: 'DWC-рафт', gutter: 'NFT-желоба', tower: 'аэро-башня', tomato: 'томатная шпалера' };
 const nextFrame = () => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
@@ -75,7 +77,7 @@ async function boot() {
   renderer.setSize(window.innerWidth, window.innerHeight, false);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.94;
+  renderer.toneMappingExposure = 1.16;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
@@ -117,6 +119,7 @@ async function boot() {
     scene, camera, renderer, state, audio, textures: TX, geo: G, materials: null, view: null,
     plants: null, interactiveRoots: [], screens: [], bloomPass, composer,
   };
+  G.contactShadow.baked = true;
   let hud = null;
   let interactions = null;
   let materials = null;
@@ -284,6 +287,8 @@ async function boot() {
     state.selectedSpecies = null;
     state.selectedZone = null;
   }
+  const { drainEvents, harvest, patrol, toggleStorm, toggleTime, toggleShell, DEVICE } = createOperations({ state, world, audio, showToast, selectPlant });
+
   function closeSelection() {
     if (!state.selectedKind) return;
     state.selectedKind = null; state.selectedId = null; state.selectedSpecies = null; state.selectedZone = null;
@@ -353,9 +358,10 @@ async function boot() {
     state.selectedSpecies = site.species;
     state.selectedZone = site.zone;
     if (focus) view.focusPlant(site);
+    world.drone.visit(site, 'scan');
     if (announce) {
       const sp = SPECIES[site.species];
-      pushLog(state, 'Сканер: ' + sp.name + ' · тургор ' + sp.hydration + '%, биомасса ' + sp.biomass + ' г · ' + (ZONE_NAMES[site.zone] || site.zone) + '.', 'info');
+      pushLog(state, 'Сканер: ' + sp.name + ' · готовность ' + Math.floor(state.plants[site.id].growth * 100) + '%, влага ' + Math.round(state.plants[site.id].water * 100) + '% · ' + (ZONE_NAMES[site.zone] || site.zone) + '.', 'info');
       showToast('Сканирование: ' + sp.name + ' · ' + (ZONE_NAMES[site.zone] || ''), 'ok');
       audio.click(700);
     } else {
@@ -367,6 +373,8 @@ async function boot() {
     else if (id === 'mist') { selectInteractive('mist'); toggleMist(); }
     else if (id === 'pump') { selectInteractive('pump'); focusPump(); startPump(); }
     else if (id === 'console') { selectInteractive('console'); focusConsole(); audio.click(480); }
+    else if (id === 'drone') patrol();
+    else if (DEVICE[id]) { selectInteractive(id); DEVICE[id](); }
   }
   function toggleTour() {
     if (!state.autoRotate) {
@@ -398,7 +406,12 @@ async function boot() {
       else if (kind === 'mist') toggleMist();
       else if (kind === 'pump') pickInteractive('pump');
       else if (kind === 'tour') toggleTour();
+      else if (kind === 'storm') toggleStorm();
+      else if (kind === 'fast') toggleTime();
+      else if (kind === 'shell') toggleShell();
     },
+    onTime(hours) { if (isReady()) state.clock = Math.min(86399, Math.max(0, hours * 3600)); },
+    onHarvest() { if (isReady() && state.selectedKind === 'plant') harvest(state.selectedId); },
     onCamera(name) {
       if (!isReady()) return;
       goCamera(name);
@@ -449,7 +462,7 @@ async function boot() {
         const meta = INTERACTIVE[target.id];
         if (meta) {
           label = meta.name; accent = meta.accent;
-          hint = meta.id === 'growlights' ? 'переключить' : meta.id === 'mist' ? (state.mistBoost ? 'снизить' : 'усилить') : meta.id === 'pump' ? 'запустить' : 'открыть';
+          hint = meta.id === 'growlights' ? 'переключить' : meta.id === 'mist' ? (state.mistBoost ? 'снизить' : 'усилить') : meta.id === 'pump' ? 'запустить' : meta.id === 'console' ? 'открыть' : meta.action.toLowerCase();
         }
       }
       if (label) hud.showTooltip({ label, hint, accent, x, y });
@@ -471,6 +484,7 @@ async function boot() {
       else if (id === 'mist') toggleMist();
       else if (id === 'pump') { if (state.cameraPreset !== 'pump') focusPump(); startPump(); }
       else if (id === 'console') focusConsole();
+      else if (DEVICE[id]) DEVICE[id]();
     },
     onSecondary() {
       if (!isReady()) return;
@@ -490,6 +504,11 @@ async function boot() {
 
   // --- World assembly ----------------------------------------------------------
   try {
+    // Decals are painted once on canvas: the web fonts must be there first.
+    if (document.fonts && document.fonts.load) {
+      const faces = ["800 40px 'Unbounded'", "600 20px 'JetBrains Mono'", "500 20px 'JetBrains Mono'", "700 20px 'Manrope'"];
+      await Promise.race([Promise.all(faces.map((f) => document.fonts.load(f, 'AБЯgя«4'))), new Promise((r) => setTimeout(r, 2500))]).catch(() => {});
+    }
     await nextFrame();
     timings.materialsStart = performance.now();
     materials = createMaterials(renderer);
@@ -515,12 +534,15 @@ async function boot() {
     world.plants = createPlants(ctx);
     timings.plants = Math.round(performance.now() - tt);
     ctx.plants = world.plants;
+    ctx.roverMode = () => world.mars.rover.mode;
     await nextFrame();
     tt = performance.now();
     world.props = createProps(ctx);
     timings.props = Math.round(performance.now() - tt);
     await nextFrame();
     tt = performance.now();
+    world.baked = createBaked(ctx);
+    world.drone = await createDrone(ctx);
     world.lighting = createLighting(ctx);
     timings.lighting = Math.round(performance.now() - tt);
     await nextFrame();
@@ -531,15 +553,16 @@ async function boot() {
 
     // Raycast roots for fixtures (plants use cheap proxies built by interactions).
     const roots = [];
-    for (const mod of [world.hydro, world.props, world.lighting]) {
+    for (const mod of [world.hydro, world.props, world.lighting, world.mars, world.drone]) {
       const list = mod && Array.isArray(mod.interactive) ? mod.interactive : [];
       for (const obj of list) {
         if (obj && obj.isObject3D && !roots.includes(obj)) roots.push(obj);
       }
     }
     ctx.interactiveRoots = roots;
+    await world.baked.ready;
     tt = performance.now();
-    interactions = createInteractions(ctx, actions, { fixtureRoots: roots });
+    interactions = createInteractions(ctx, actions, { fixtureRoots: [...roots, ...world.habitat.walls] });
     timings.interactions = Math.round(performance.now() - tt);
 
     // Wire OrbitControls so a user drag cancels any running camera tween.
@@ -624,6 +647,11 @@ async function boot() {
       case 'Digit2': goCamera('garden'); break;
       case 'Digit3': goCamera('console'); break;
       case 'Digit4': goCamera('mars'); break;
+      case 'Digit5': goCamera('yard'); break;
+      case 'KeyT': toggleTime(); break;
+      case 'KeyB': toggleStorm(); break;
+      case 'KeyG': toggleShell(); break;
+      case 'KeyH': actions.onHarvest(); break;
       case 'KeyL': cycleLight(); break;
       case 'KeyM': toggleMist(); break;
       case 'KeyP': startPump(); break;
@@ -653,7 +681,7 @@ async function boot() {
     if (!ctx.screens) return;
     for (const s of ctx.screens) {
       if (s && typeof s.draw === 'function') {
-        try { s.draw({ env: state.env, lightMode: state.lightMode, clock: formatClock(state), sol: 47 }); } catch (e) { /* transient redraw */ }
+        try { s.draw({ env: state.env, lightMode: state.lightMode, clock: formatClock(state), sol: state.sol }); } catch (e) { /* transient redraw */ }
       }
     }
   }
@@ -674,6 +702,8 @@ async function boot() {
       const wasPump = state.pumpActive;
       stepEnvironment(state, dt);
       if (wasPump && !state.pumpActive) onPumpFinished();
+      drainEvents();
+      world.drone.update(dt, elapsed);
       if (world.lighting && world.lighting.update) world.lighting.update(dt, elapsed, state);
       if (world.hydro && world.hydro.update) world.hydro.update(dt, elapsed, state);
       if (world.plants && world.plants.update) world.plants.update(dt, elapsed, state);

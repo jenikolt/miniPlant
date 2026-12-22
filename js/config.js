@@ -4,7 +4,7 @@
 export const APP = {
   name: 'MINIPLANT',
   habitat: 'ОРАНЖЕРЕЯ «АРЕС-04»',
-  sector: 'РАВНИНА УТОПИЯ · 18.4° N, 77.4° E',
+  sector: 'РАВНИНА УТОПИЯ · 25.1° N, 109.9° E',
   mission: 'ARES–04 / BIOREGENERATIVE',
   sol: 47,
 };
@@ -37,8 +37,8 @@ export const LIGHT_MODES = {
     color: 0xffb45e,
   },
   night: {
-    id: 'night', label: 'Ночь', short: 'НОЧЬ', accent: '#78dcff',
-    description: 'Дежурный синий контур · экономия 78%',
+    id: 'night', label: 'Дежурный', short: 'ДЕЖ', accent: '#78dcff',
+    description: 'Синий дежурный контур · экономия 90%',
     color: 0x78dcff,
   },
 };
@@ -48,6 +48,7 @@ export const CAMERA_LABELS = {
   garden: { label: 'Грядки', key: '2' },
   console: { label: 'Пульт', key: '3' },
   mars: { label: 'Марс', key: '4' },
+  yard: { label: 'Двор', key: '5' },
 };
 
 export const SPECIES = {
@@ -108,7 +109,7 @@ export const INTERACTIVE = {
     id: 'growlights', icon: 'sun', accent: '#ff86c2', kicker: 'СВЕТ · КОНТУР 04',
     name: 'Спектральный контур', short: 'Спектр',
     hint: 'Переключить спектр освещения', action: 'Сменить спектр',
-    description: 'Светодиодные панели над грядками. Три программы: розовая — для зелёной массы, янтарная — для цветения и плодов, синяя дежурная — для ночного цикла.',
+    description: 'Светодиодные панели над грядками. Три программы: розовая — для листовой массы, янтарная — для цветения и плодов, синяя дежурная — для ночного цикла.',
     facts: [['Каналы', '450 / 525 / 660 нм'], ['Пик PPFD', 'до 720 µmol'], ['Режимы', '3 программы']],
   },
   mist: {
@@ -123,7 +124,7 @@ export const INTERACTIVE = {
     name: 'Насос и дозатор', short: 'Полив',
     hint: 'Запустить цикл питания', action: 'Запустить цикл',
     description: 'Перистальтический насос прокачивает раствор через NFT-лотки и DWC-рафт. Во время цикла дозируются компоненты A и B, выравнивается pH и EC.',
-    facts: [['Контур', 'DWC + NFT'], ['Цикл', '45 секунд'], ['Дозирование', 'A / B / pH−']],
+    facts: [['Контур', 'DWC + NFT'], ['Цикл', '5 секунд'], ['Дозирование', 'A / B / pH−']],
   },
   console: {
     id: 'console', icon: 'terminal', accent: '#a9f2c8', kicker: 'УПРАВЛЕНИЕ · ARES-04',
@@ -134,12 +135,50 @@ export const INTERACTIVE = {
   },
 };
 
+Object.assign(INTERACTIVE, {
+  drone: {
+    id: 'drone', icon: 'drone', accent: '#a9f2c8', kicker: 'АГРОДРОН · «ШМЕЛЬ»',
+    name: 'Дрон-агроном', short: 'Дрон', hint: 'Отправить дрон', action: 'Обойти растения',
+    description: 'Сканирует листья, опыляет цветы и снимает урожай. При давлении внутри модуля и гравитации 0,38 g ему хватает четырёх маленьких винтов.',
+    facts: [['Масса', '1,9 кг'], ['Вес на Марсе', '7,1 Н'], ['Камеры', 'RGB + NIR']],
+  },
+  rover: {
+    id: 'rover', icon: 'rover', accent: '#ffb45e', kicker: 'ВНЕШНИЙ КОНТУР · BAY-02',
+    name: 'Ровер «Тополь»', short: 'Ровер', hint: 'Отправить в рейс', action: 'Отправить за грунтом',
+    description: 'Шестиколёсная лаборатория. Выезжает задним ходом по своей колее к дюнам, берёт пробу реголита и возвращается на стоянку.',
+    facts: [['Подвеска', 'rocker-bogie'], ['Колёса', '6 × 0,8 м'], ['Плечо', '40 м']],
+  },
+  comms: {
+    id: 'comms', icon: 'signal', accent: '#8fe7ff', kicker: 'СВЯЗЬ · X-ДИАПАЗОН',
+    name: 'Мачта дальней связи', short: 'Связь', hint: 'Написать на Землю', action: 'Отправить отчёт',
+    description: 'Сигнал идёт до Земли 12 минут, ещё 12 минут идёт ответ. Включите ускорение времени, чтобы дождаться его быстрее.',
+    facts: [['Частота', '8,4 ГГц'], ['Туда-обратно', '24 мин'], ['Дистанция', '1,44 а.е.']],
+  },
+  solar: {
+    id: 'solar', icon: 'battery', accent: '#ffcf7a', kicker: 'ЭНЕРГИЯ · PV-04',
+    name: 'Солнечная ферма', short: 'Энергия', hint: 'Очистить панели', action: 'Сдуть пыль',
+    description: 'Двенадцать панелей дают до 4,8 кВт в полдень. Пыль и буря снижают выработку, ночью модуль живёт на батарее и РИТЭГ.',
+    facts: [['Пик', '4,8 кВт'], ['Батарея', '36 кВт·ч'], ['РИТЭГ', '1,3 кВт']],
+  },
+});
+
+export const EARTH_REPLIES = [
+  'Земля: отчёт принят. Салат выглядит лучше, чем в нашем климатроне.',
+  'Земля: данные получены, динамика роста в норме. Привет бригаде «Утопия»!',
+  'Земля: телеметрия чистая. Просим пробу грунта с дальней дюны.',
+  'Земля: принято. Рецепт салата с земляникой отправлен следующим пакетом.',
+];
+
 export const HOTSPOTS = [
   { id: 'growlights', type: 'interactive', icon: 'sun', label: 'Спектр' },
   { id: 'mist', type: 'interactive', icon: 'mist', label: 'Туман' },
   { id: 'pump', type: 'interactive', icon: 'drop', label: 'Полив' },
   { id: 'console', type: 'interactive', icon: 'terminal', label: 'Пульт' },
   { id: 'scan', type: 'scan', icon: 'scan', label: 'Скан' },
+  { id: 'drone', type: 'interactive', icon: 'drone', label: 'Дрон' },
+  { id: 'rover', type: 'interactive', icon: 'rover', label: 'Ровер', view: 'yard' },
+  { id: 'comms', type: 'interactive', icon: 'signal', label: 'Связь', view: 'yard' },
+  { id: 'solar', type: 'interactive', icon: 'battery', label: 'Энергия', view: 'yard' },
 ];
 
 export const LOADING_STEPS = [

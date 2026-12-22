@@ -394,7 +394,7 @@ export function buildRaft(k) {
   k.bars(g, L.cream, ticks);
   k.sign(g, { title: 'УРОВЕНЬ · H₂O', titleSize: 56 }, 0.2, 0.03, [sgX, 0.222, z2 + 0.024], [0, 0, 0], { bg: '#1e2524', fg: '#f1eadc', accent: '#3cc9bf', w: 520, h: 80, border: false, glow: 0.32 });
   // nameplate
-  k.sign(g, { sub: 'DEEP WATER CULTURE · DWC-01', title: 'DWC-01 · ГЛУБОКАЯ ВОДА · 420 Л', footnote: '10 ГНЁЗД · РАСТВОР A/B · ARES-04', titleSize: 50 }, 1.3, 0.238, [-0.95, 0.43, z2 + 0.03], [0, 0, 0], { bg: '#efe7d7', fg: '#1f1b16', muted: '#6f6659', accent: '#ff7a3a', w: 1200, h: 220, glow: 0.16 });
+  k.sign(g, { sub: 'DEEP WATER CULTURE · DWC-01', title: 'DWC-01 · ГЛУБОКАЯ ВОДА · 3900 Л', footnote: '10 ГНЁЗД · РАСТВОР A/B · ARES-04', titleSize: 50 }, 1.3, 0.238, [-0.95, 0.43, z2 + 0.03], [0, 0, 0], { bg: '#efe7d7', fg: '#1f1b16', muted: '#6f6659', accent: '#ff7a3a', w: 1200, h: 220, glow: 0.16 });
   // ribbed corner bolts for the plate
   k.dots(g, M.metalMid, [[-1.58, 0.535, z2 + 0.036, 1.1], [-0.32, 0.535, z2 + 0.036, 1.1], [-1.58, 0.325, z2 + 0.036, 1.1], [-0.32, 0.325, z2 + 0.036, 1.1]]);
   // drain valve

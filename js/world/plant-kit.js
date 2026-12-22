@@ -202,7 +202,7 @@ export function addBlade(b, o) {
   const cols = segS + 1; const rows = segT + 1;
   const base = b.n;
   for (let j = 0; j < rows; j += 1) {
-    const t = j / segT;
+    const t = o.tipEase ? 1 - Math.pow(1 - j / segT, o.tipEase) : j / segT;
     const w = width * profile(t);
     const yc = len * (bend[0] * t + bend[1] * t * t + (bend[2] || 0) * t * t * t);
     const tw = twist * t;

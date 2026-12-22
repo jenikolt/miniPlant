@@ -147,13 +147,67 @@ export function bake(meshes, material, opts = {}) {
   return new THREE.Mesh(merged, material);
 }
 
+// Collapses static opaque meshes that share a material into one draw call per container.
+// Objects flagged userData.dynamic (and everything below them) stay separate.
+export function mergeStatics(root, containers = []) {
+  root.updateMatrixWorld(true);
+  const toLocal = new Map();
+  const containerOf = (o) => { let p = o.parent; while (p && p !== root) { if (containers.includes(p)) return p; p = p.parent; } return root; };
+  const isDynamic = (o) => { let p = o; while (p && p !== root) { if (p.userData.dynamic) return true; p = p.parent; } return false; };
+  const buckets = new Map();
+  root.traverse((o) => {
+    if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || isDynamic(o)) return;
+    const mat = o.material, geo = o.geometry;
+    if (!mat || Array.isArray(mat) || mat.transparent) return;
+    if (!geo.attributes.position || !geo.attributes.normal || !geo.attributes.uv || geo.attributes.position.count > 24000) return;
+    if (Object.keys(geo.attributes).length !== 3) return;
+    const box = containerOf(o);
+    const key = [box.uuid, mat.uuid, geo.index ? 'i' : 'n', o.castShadow, o.receiveShadow, o.renderOrder].join('|');
+    if (!buckets.has(key)) buckets.set(key, { box, mat, src: o, items: [] });
+    buckets.get(key).items.push(o);
+  });
+  for (const b of buckets.values()) {
+    if (b.items.length < 2) continue;
+    if (!toLocal.has(b.box)) toLocal.set(b.box, b.box.matrixWorld.clone().invert());
+    const inv = toLocal.get(b.box);
+    const geos = b.items.map((o) => o.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)));
+    const merged = mergeGeometries(geos, false);
+    geos.forEach((g) => g.dispose());
+    if (!merged) continue;
+    const mesh = new THREE.Mesh(merged, b.mat);
+    mesh.name = 'merged';
+    mesh.castShadow = b.src.castShadow; mesh.receiveShadow = b.src.receiveShadow; mesh.renderOrder = b.src.renderOrder;
+    Object.assign(mesh.userData, b.src.userData);
+    for (const o of b.items) o.parent.remove(o);
+    b.box.add(mesh);
+  }
+  return root;
+}
+
+// Box projection in metres: panel textures keep their proportions on any wall size.
+export function worldUV(mesh, tile = 1) {
+  const p = mesh.geometry.attributes.position, n = mesh.geometry.attributes.normal, uv = mesh.geometry.attributes.uv;
+  for (let i = 0; i < p.count; i += 1) {
+    const x = p.getX(i) + mesh.position.x, y = p.getY(i) + mesh.position.y, z = p.getZ(i) + mesh.position.z;
+    if (Math.abs(n.getX(i)) > 0.5) uv.setXY(i, z / tile, y / tile);
+    else if (Math.abs(n.getY(i)) > 0.5) uv.setXY(i, x / tile, z / tile);
+    else uv.setXY(i, x / tile, y / tile);
+  }
+  return mesh;
+}
+
 // ---------------------------------------------------------------------------
 // Decals & contact shadows
 // ---------------------------------------------------------------------------
 export function decal(parent, text, width, height, opts = {}) {
   const { pos = [0, 0, 0], rot = [0, 0, 0], ...drawOpts } = opts;
-  const tex = makeDecalTexture({ ...(typeof text === 'string' ? { title: text } : text), ...drawOpts });
-  const transparent = drawOpts.style === 'sticker' || opts.transparent;
+  const spec = { ...(typeof text === 'string' ? { title: text } : text), ...drawOpts };
+  // Match the canvas to the plate proportions, otherwise the lettering is stretched.
+  const aspect = width / height;
+  if (!spec.w || !spec.h) { spec.h = aspect > 10 ? 128 : 200; spec.w = Math.round(Math.min(2048, Math.max(96, spec.h * aspect))); }
+  else if (Math.abs(spec.w / spec.h / aspect - 1) > 0.06) spec.w = Math.round(Math.min(2048, Math.max(64, spec.h * aspect)));
+  const tex = makeDecalTexture(spec);
+  const transparent = drawOpts.style === 'sticker' || Boolean(opts.transparent);
   const mat = new THREE.MeshStandardMaterial({
     map: tex, roughness: 0.62, metalness: 0.04, transparent,
     polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
@@ -166,6 +220,7 @@ export function decal(parent, text, width, height, opts = {}) {
 let _blobGeo = null;
 let _blobMat = null;
 export function contactShadow(parent, w, d, pos = [0, 0, 0], opacity = 0.42, rotY = 0) {
+  if (contactShadow.baked && !(parent && parent.name === 'rover')) return null; // see world/baked.js
   if (!_blobGeo) _blobGeo = new THREE.PlaneGeometry(1, 1);
   if (!_blobMat) {
     _blobMat = new THREE.MeshBasicMaterial({

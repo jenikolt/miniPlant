@@ -374,6 +374,9 @@ export function createProps(ctx) {
 
   group.add(humidifier.group, wallDecor, sill.group, cart, ladder, bucket, wateringCan, stool, boxes, boots, caddy, tripod);
 
+  // Everything except the animated humidifier and the live sill station is static.
+  for (const g of [wallDecor, cart, ladder, bucket, wateringCan, stool, boxes, boots, caddy, tripod]) G.mergeStatics(g);
+
   // World modules attach themselves to ctx.scene (main.js does not add mod.group).
   if (ctx.scene) ctx.scene.add(group);
   group.updateMatrixWorld(true);

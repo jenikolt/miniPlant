@@ -22,7 +22,10 @@ function toned(fn, tone) {
 // LETTUCE — Lactuca sativa (lettuce-green / lettuce-red)
 // Dense rosette: broad ruffled outer leaves arching over, upright cupped heart.
 // ===========================================================================
-const LETTUCE_PROFILE = (t) => Math.pow(Math.sin(Math.PI * Math.pow(t, 0.72)), 0.58) * (0.26 + 0.74 * smoothstep(0, 0.24, t));
+// Obovate blade: narrow midrib base, widest at 68 %, blunt rounded tip.
+const LETTUCE_PROFILE = (t) => (t < 0.68
+  ? 0.24 + 0.76 * smoothstep(0, 0.68, t)
+  : Math.sqrt(Math.max(0, 1 - Math.pow((t - 0.68) / 0.322, 2))));
 
 function lettuceColor(red, age) {
   return (t, s, a) => {
@@ -69,7 +72,7 @@ export function buildLettuce(S, site, k, rng) {
       const yaw = off + (i / ring.n) * TAU + rr(rng, -0.17, 0.17);
       const elev = rr(rng, ring.elev[0], ring.elev[1]) + (red ? 0.03 : 0);
       const len = rr(rng, ring.len[0], ring.len[1]) * zs;
-      const width = len * rr(rng, ring.wr - 0.03, ring.wr + 0.03);
+      const width = len * rr(rng, ring.wr, ring.wr + 0.08);
       const cup = rr(rng, ring.cup[0], ring.cup[1]) * (red ? 1.08 : 1);
       const ruffle = rr(rng, ring.ruf[0], ring.ruf[1]);
       const rad = rr(rng, ring.rad[0], ring.rad[1]);
@@ -78,9 +81,9 @@ export function buildLettuce(S, site, k, rng) {
       const age = clamp(ring.age + rr(rng, -0.08, 0.08), 0, 1);
       const tone = rr(rng, 0.9, 1.08);
       addBlade(leaf, {
-        len, width, segT: ring.age > 0.85 ? 5 : 6, segS: 6, matrix: m,
+        len, width, segT: 9, segS: 8, tipEase: 1.5, matrix: m,
         profile: LETTUCE_PROFILE, bend: ring.bend, cup, crease: 0.1, rib: ring.cupRib,
-        ruffle, ruffleFreq: rr(rng, ring.rf[0], ring.rf[1]), rufflePhase: rr(rng, 0, TAU),
+        ruffle: ruffle * 1.25 + 0.03, ruffleFreq: rr(rng, ring.rf[0], ring.rf[1]) * 1.25, rufflePhase: rr(rng, 0, TAU),
         ruffleX: 0.52 + ruffle * 1.7, sweep: rr(rng, ring.sweep[0], ring.sweep[1]),
         twist: rr(rng, ring.twist[0], ring.twist[1]),
         color: toned(lettuceColor(red, age), tone),

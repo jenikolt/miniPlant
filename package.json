@@ -1,6 +1,6 @@
 {
   "name": "miniplant",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "MINIPLANT — интерактивная Three.js-миниатюра гидропонной оранжереи на Марсе",
   "type": "module",
   "private": true,

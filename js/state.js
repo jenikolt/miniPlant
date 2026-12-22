@@ -1,7 +1,28 @@
 // MINIPLANT — application state and live environment simulation.
 // Pure data + deterministic-ish drift. No DOM and no Three.js here.
 
-import { INITIAL_LOG } from './config.js';
+import { INITIAL_LOG, SPECIES } from './config.js';
+import { SITES } from './layout.js';
+
+export const TIME_LIVE = 2.4;   // simulated seconds per real second
+export const TIME_FAST = 900;   // one sol in 96 s
+export const BATTERY_KWH = 36;
+const RTG_KW = 1.3, PV_PEAK_KW = 4.8;
+const LAMP_KW = { veg: 2.0, bloom: 2.2, night: 0.2 };
+
+// Sun direction in scene axes for the site latitude (25° N, winter declination −10°).
+// The panorama faces west: x = north, y = up, z = east. Sunset lands in the window.
+export function sunDirection(clock) {
+  const H = ((clock / 3600 - 12) / 12) * Math.PI, lat = 25.1 * Math.PI / 180, dec = -10 * Math.PI / 180;
+  const up = Math.sin(lat) * Math.sin(dec) + Math.cos(lat) * Math.cos(dec) * Math.cos(H);
+  const south = Math.sin(lat) * Math.cos(dec) * Math.cos(H) - Math.cos(lat) * Math.sin(dec);
+  return [-south, up, -Math.cos(dec) * Math.sin(H)];
+}
+export function daylight(clock) {
+  const k = Math.max(0, Math.min(1, (sunDirection(clock)[1] + 0.07) / 0.27));
+  return k * k * (3 - 2 * k);
+}
+export const isRipe = (p) => p.growth >= 0.98;
 
 export const HISTORY_KEYS = ['temp', 'humidity', 'co2', 'ph', 'ec', 'water', 'ppfd', 'o2'];
 const HISTORY_LEN = 32;
@@ -25,6 +46,21 @@ export function createState() {
   const state = {
     elapsed: 0,
     clock: 14 * 3600 + 32 * 60 + 8,
+    sol: 47,
+    timeFast: false,
+    lampRest: false,
+    powerSave: false,
+    stormOn: false,
+    storm: 0,
+    shell: false,
+    panelDust: 0.18,
+    energy: { battery: 82, solar: 0, load: 0 },
+    basket: { kg: 0, count: 0 },
+    plants: {},
+    messages: [],
+    events: [],
+    roverTrip: 0,
+    dronePhase: 'dock',
     autoRotate: true,
     audioOn: false,
     lightMode: 'veg',
@@ -47,6 +83,11 @@ export function createState() {
     history: {},
     historyTick: 0,
   };
+
+  SITES.forEach((site, i) => {
+    const r = (Math.imul(i + 3, 2654435761) >>> 0) / 4294967296;
+    state.plants[site.id] = { growth: r > 0.45 ? 1 : 0.62 + r * 0.7, water: 0.62 + ((r * 7) % 1) * 0.36 };
+  });
 
   const presets = {
     temp: [22.4, 22.5, 22.6, 22.6, 22.7, 22.6, 22.5, 22.6],
@@ -93,7 +134,8 @@ export function environmentTargets(state) {
   const mode = state.lightMode;
   const tempBase = mode === 'bloom' ? 23.1 : mode === 'night' ? 20.6 : 22.6;
   const humBase = state.mistBoost ? 84.5 : mode === 'night' ? 70.5 : 68.2;
-  const ppfdBase = mode === 'bloom' ? 724 : mode === 'night' ? 38 : 612;
+  const sunIn = 44 * daylight(state.clock) * (1 - state.storm * 0.8); // what the window adds
+  const ppfdBase = (mode === 'bloom' ? 680 : mode === 'night' ? 18 : 568) + sunIn;
   const co2Base = mode === 'night' ? 905 : mode === 'bloom' ? 780 : 842;
   const o2Base = mode === 'night' ? 20.68 : 20.84;
   return { tempBase, humBase, ppfdBase, co2Base, o2Base };
@@ -102,7 +144,10 @@ export function environmentTargets(state) {
 // Advances clock, physical-ish telemetry drift, pump cycle and rolling history.
 export function stepEnvironment(state, dt, rng = Math.random) {
   state.elapsed += dt;
-  state.clock = (state.clock + dt * 2.4) % 86400;
+  const simDt = dt * (state.timeFast ? TIME_FAST : TIME_LIVE);
+  advanceClock(state, simDt);
+  stepEnergy(state, dt, simDt / 3600);
+  stepPlants(state, dt);
   const env = state.env;
   const t = state.elapsed;
   const tg = environmentTargets(state);
@@ -129,8 +174,8 @@ export function stepEnvironment(state, dt, rng = Math.random) {
 
   // Water is consumed by mist and dosing; show a slow, believable draw.
   const draw = (state.mistBoost ? 0.018 : 0.0035) + (state.pumpActive ? 0.03 : 0);
-  env.water = Math.max(52, env.water - dt * draw);
-  if (state.mistBoost && state.log.length && !state.mistLogged) state.mistLogged = true;
+  // Transpired water condenses on the dehumidifier and returns to the tanks (94 % loop).
+  env.water = Math.max(52, Math.min(75, env.water + dt * (0.0052 - draw)));
 
   // Rolling history every 0.35 s (pushed with small jitter for a live graph).
   state.historyTick += dt;
@@ -155,6 +200,50 @@ function pushHistory(state, key, value) {
   if (arr.length > HISTORY_LEN) arr.shift();
 }
 
-export function registerMistStart(state) {
-  state.mistLogged = false;
+function advanceClock(state, simDt) {
+  const before = state.clock / 3600;
+  state.clock += simDt;
+  if (state.clock >= 86400) { state.clock -= 86400; state.sol += 1; state.events.push({ type: 'sol' }); }
+  const after = state.clock / 3600;
+  const crossed = (h) => (before <= after ? before < h && after >= h : h > before || h <= after);
+  // 18/6 photoperiod: lamps rest from 23:00 to 05:00.
+  // Compared as a flag, so dragging the time slider switches the lamps as well.
+  const rest = after >= 23 || after < 5;
+  if (rest !== state.lampRest) { state.lampRest = rest; state.events.push({ type: rest ? 'lampsOff' : 'lampsOn' }); }
+  if (crossed(18)) state.events.push({ type: 'sunset' });
+  const now = state.sol * 86400 + state.clock;
+  while (state.messages.length && state.messages[0] <= now) { state.messages.shift(); state.events.push({ type: 'reply' }); }
+}
+
+function stepEnergy(state, dt, hours) {
+  state.storm += ((state.stormOn ? 1 : 0) - state.storm) * (1 - Math.exp(-dt * 0.7));
+  state.panelDust = Math.min(0.9, state.panelDust + dt * (state.storm * 0.012 + 0.0002));
+  const e = state.energy;
+  const sun = Math.max(0, sunDirection(state.clock)[1]);
+  e.solar = PV_PEAK_KW * Math.min(1, sun / 0.8) * (1 - state.storm * 0.82) * (1 - state.panelDust * 0.6);
+  e.load = 0.9 + LAMP_KW[state.lightMode] + (state.mistBoost ? 0.15 : 0.03) + (state.pumpActive ? 0.75 : 0);
+  const was = e.battery;
+  e.battery = Math.max(3, Math.min(100, was + ((e.solar + RTG_KW - e.load) * hours * 100) / BATTERY_KWH));
+  if (!state.powerSave && e.battery < 12) { state.powerSave = true; state.events.push({ type: 'lowPower' }); }
+  if (state.powerSave && e.battery > 30) { state.powerSave = false; state.events.push({ type: 'powerOk' }); }
+}
+
+function stepPlants(state, dt) {
+  const light = Math.min(1.1, state.env.ppfd / 600), speed = state.timeFast ? 3 : 1;
+  for (const id of Object.keys(state.plants)) {
+    const p = state.plants[id];
+    if (state.pumpActive) p.water = Math.min(1, p.water + dt * 0.22);
+    else p.water = Math.max(0.06, p.water - dt * speed * (state.mistBoost ? 0.0008 : 0.0018));
+    if (p.growth < 1 && p.water > 0.2) p.growth = Math.min(1, p.growth + (dt * speed * light) / 80);
+  }
+}
+
+// Picks the crop. The plant is cut back and starts growing again. Returns kilograms, 0 when unripe.
+export function harvestPlant(state, id, species) {
+  const p = state.plants[id];
+  if (!p || !isRipe(p)) return 0;
+  const kg = (SPECIES[species].biomass * 0.62) / 1000;
+  p.growth = 0.12;
+  state.basket.kg += kg; state.basket.count += 1;
+  return kg;
 }

@@ -31,7 +31,7 @@ export function rr(ctx, x, y, w, h, r) {
 export function label(ctx, str, x, y, opts = {}) {
   const {
     size = 14, weight = 500, color = '#ffffff', align = 'left', baseline = 'middle',
-    family = "'JetBrains Mono', 'Consolas', monospace", spacing = 0, alpha = 1,
+    family = "'JetBrains Mono', 'Consolas', monospace", spacing = 0, alpha = 1, maxWidth = 0,
   } = opts;
   ctx.save();
   ctx.globalAlpha *= alpha;
@@ -40,6 +40,14 @@ export function label(ctx, str, x, y, opts = {}) {
   ctx.textBaseline = baseline;
   ctx.font = weight + ' ' + size + "px " + family;
   if ('letterSpacing' in ctx) ctx.letterSpacing = spacing + 'px';
+  if (maxWidth) {
+    const w = ctx.measureText(str).width;
+    if (w > maxWidth) {
+      const k = maxWidth / w;
+      ctx.font = weight + ' ' + (size * k) + 'px ' + family;
+      if ('letterSpacing' in ctx) ctx.letterSpacing = (spacing * k) + 'px';
+    }
+  }
   ctx.fillText(str, x, y);
   ctx.restore();
 }
@@ -193,7 +201,7 @@ export function makeWallTexture() {
         ctx.restore();
       }
     }
-  }, { repeat: [4, 2.2] });
+  }, { repeat: [1, 1] }); // UVs are in metres / tile, see worldUV()
 }
 
 export function makeHullTexture() {
@@ -419,7 +427,8 @@ export function makeDecalTexture(opts = {}) {
       speckle(ctx, w, h, 90, ['#000000', '#ffffff', '#b58052'], rng, 1.4);
       scratches(ctx, w, h, 8, rng, 0.08);
     }
-    const padX = style === 'sticker' ? 36 : 40;
+    const padX = Math.min(style === 'sticker' ? 36 : 40, w * 0.12);
+    const fit = w - padX * 2;
     const tx = align === 'center' ? w / 2 : padX;
     const al = align === 'center' ? 'center' : 'left';
     let y = sub ? h * 0.38 : h * 0.5;
@@ -429,11 +438,11 @@ export function makeDecalTexture(opts = {}) {
       else { ctx.beginPath(); ctx.arc(padX + 18, 30, 9, 0, Math.PI * 2); ctx.fill(); }
     }
     if (sub) {
-      label(ctx, sub.toUpperCase(), tx, h * 0.2, { size: Math.max(14, h * 0.085), color: muted, weight: 600, align: al, spacing: 2.5 });
+      label(ctx, sub.toUpperCase(), tx, h * 0.2, { size: Math.max(14, h * 0.095), color: muted, weight: 600, align: al, spacing: 2.5, maxWidth: fit });
     }
-    label(ctx, title, tx, y + (hazard ? -10 : 0), { size: titleSize, color: fg, weight: 800, align: al, family: "'Unbounded', 'Manrope', sans-serif", spacing: 0.5 });
+    label(ctx, title, tx, y + (hazard ? -10 : 0), { size: Math.min(titleSize, h * 0.66), color: fg, weight: 800, align: al, family: "'Unbounded', 'Manrope', sans-serif", spacing: 0.5, maxWidth: fit });
     if (footnote) {
-      label(ctx, footnote.toUpperCase(), tx, h * (hazard ? 0.68 : 0.8), { size: Math.max(13, h * 0.075), color: muted, weight: 500, align: al, spacing: 1.6 });
+      label(ctx, footnote.toUpperCase(), tx, h * (hazard ? 0.68 : 0.8), { size: Math.max(13, h * 0.085), color: muted, weight: 500, align: al, spacing: 1.6, maxWidth: fit });
     }
   });
 }
@@ -492,7 +501,7 @@ export function createScreen(variant = 'dashboard', opts = {}) {
     ctx.fillStyle = accent; rr(ctx, 22, 16, 28, 28, 7); ctx.fill();
     label(ctx, 'MP', 36, 31, { size: 13, weight: 800, color: '#07110f', align: 'center', family: "'Unbounded', sans-serif" });
     label(ctx, 'MINIPLANT / ARES-04', 64, 23, { size: 15, weight: 700, color: '#f0eadf', spacing: 1.4, family: "'Unbounded', sans-serif" });
-    label(ctx, 'ORBITAL GREENHOUSE · TELEMETRY BUS', 64, 42, { size: 11, color: 'rgba(240,234,223,0.5)', spacing: 1.6 });
+    label(ctx, 'ОРАНЖЕРЕЯ «АРЕС-04» · TELEMETRY BUS', 64, 42, { size: 11, color: 'rgba(240,234,223,0.5)', spacing: 1.6 });
     ctx.fillStyle = 'rgba(169,242,200,0.12)'; rr(ctx, W - 196, 15, 174, 28, 14); ctx.fill();
     ctx.fillStyle = '#a9f2c8'; ctx.beginPath(); ctx.arc(W - 178, 29, 4, 0, Math.PI * 2); ctx.fill();
     label(ctx, 'LIVE · SOL ' + data.sol + ' · ' + data.clock, W - 30, 30, { size: 12, weight: 600, color: '#a9f2c8', align: 'right', spacing: 0.8 });

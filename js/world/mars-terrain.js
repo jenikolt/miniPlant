@@ -221,7 +221,7 @@ const SKY_FRAG = [
   'uniform vec3 uSunDir; uniform vec3 uEarthDir; uniform vec3 uPhobosDir;',
   'uniform vec3 uC0; uniform vec3 uC1; uniform vec3 uC2; uniform vec3 uC3; uniform vec3 uC4;',
   'uniform vec3 uGlow; uniform vec3 uFog; uniform vec3 uSunCol;',
-  'uniform float uNight; uniform float uTime; uniform float uSunPow;',
+  'uniform float uDusk; uniform float uStorm; uniform float uNight; uniform float uTime; uniform float uSunPow;',
   'varying vec3 vDir;',
   'float h21(vec2 p) { p = fract(p * vec2(127.31, 311.7)); p += dot(p, p + 34.53); return fract(p.x * p.y); }',
   'float n2(vec2 p) {',
@@ -252,7 +252,10 @@ const SKY_FRAG = [
   '  float cirrus = smoothstep(0.52, 0.84, w1 * 0.62 + w2 * 0.38) * smoothstep(0.05, 0.115, hh) * (1.0 - smoothstep(0.2, 0.45, hh));',
   '  col = mix(col, uGlow, cirrus * 0.2);',
   '  col = mix(uFog, col, smoothstep(-0.012, 0.05, hh));',
-  '  float disc = 1.0 - smoothstep(0.0125, 0.0165, sa);',
+  // fine dust scatters blue light forward: the Martian sunset is blue around the sun
+  '  col = mix(col, vec3(0.30, 0.50, 0.78), uDusk * clamp(exp(-sa * 3.6) * 1.35, 0.0, 0.92));',
+  '  col = mix(col, uFog, uStorm * 0.82);',
+  '  float disc = 1.0 - smoothstep(0.0095, 0.0125, sa);',
   '  float halo = exp(-sa * 9.0) * 0.55 + exp(-sa * 2.6) * 0.2;',
   '  col += uSunCol * (disc * 6.0 + halo) * uSunPow;',
   '  vec2 suv = vec2(atan(d.z, d.x), asin(clamp(d.y, -1.0, 1.0))) * vec2(58.0, 42.0);',
@@ -262,18 +265,18 @@ const SKY_FRAG = [
   '  float star = step(0.82, rnd) * (1.0 - smoothstep(0.0, 0.07, length(fc - sp)));',
   '  star *= 0.45 + 0.55 * h21(cell + 29.0);',
   '  star *= 0.7 + 0.3 * sin(uTime * (1.4 + rnd * 5.0) + rnd * 41.0);',
-  '  col += vec3(0.82, 0.86, 1.0) * star * smoothstep(0.03, 0.22, hh) * mix(0.26, 1.15, uNight);',
+  '  col += vec3(0.82, 0.86, 1.0) * star * smoothstep(0.03, 0.22, hh) * 1.15 * uNight * uNight * (1.0 - uStorm);',
   '  float eA = length(cross(d, uEarthDir));',
   '  float eD = 1.0 - smoothstep(0.0012, 0.0019, eA);',
   '  float eG = exp(-eA * 95.0) * 0.5;',
-  '  col += vec3(0.42, 0.72, 1.0) * (eD * mix(0.7, 1.5, uNight) + eG * mix(0.3, 1.0, uNight));',
+  '  col += vec3(0.42, 0.72, 1.0) * (eD * 1.5 + eG) * uNight * (1.0 - uStorm);',
   '  float pA = length(cross(d, uPhobosDir));',
   '  vec3 pt1 = normalize(cross(uPhobosDir, vec3(0.0, 1.0, 0.0)));',
   '  float pa = atan(dot(d, cross(uPhobosDir, pt1)), dot(d, pt1));',
   '  float pr = 0.0052 * (0.72 + 0.2 * sin(pa * 2.0 + 0.8) + 0.08 * sin(pa * 5.0));',
   '  float pD = 1.0 - smoothstep(pr - 0.0005, pr + 0.0006, pA);',
   '  vec3 pcol = mix(vec3(0.42, 0.31, 0.26), vec3(0.68, 0.56, 0.48), 0.5 + 0.5 * sin(pa * 3.0 + 1.0));',
-  '  col = mix(col, pcol * mix(1.0, 0.62, uNight), pD * 0.95);',
+  '  col = mix(col, pcol * mix(1.0, 0.62, uNight), pD * mix(0.35, 0.95, uNight) * (1.0 - uStorm));',
   '  gl_FragColor = vec4(col, 1.0);',
   '  #include <tonemapping_fragment>',
   '  #include <colorspace_fragment>',
@@ -302,7 +305,7 @@ export function buildSky(ctx) {
     uC0: { value: new THREE.Color() }, uC1: { value: new THREE.Color() }, uC2: { value: new THREE.Color() },
     uC3: { value: new THREE.Color() }, uC4: { value: new THREE.Color() },
     uGlow: { value: new THREE.Color() }, uFog: { value: new THREE.Color('#b87458') }, uSunCol: { value: new THREE.Color() },
-    uNight: { value: 0 }, uTime: { value: 0 }, uSunPow: { value: 1 },
+    uDusk: { value: 0 }, uStorm: { value: 0 }, uNight: { value: 0 }, uTime: { value: 0 }, uSunPow: { value: 1 },
   };
   const material = new THREE.ShaderMaterial({
     name: 'MarsSkyShader', uniforms: U, vertexShader: SKY_VERT, fragmentShader: SKY_FRAG,
@@ -320,7 +323,9 @@ export function buildSky(ctx) {
     group: root,
     mesh,
     material,
-    update(night, time, warmth, fogColor) {
+    update(night, time, warmth, fogColor, sun, dusk = 0, storm = 0) {
+      if (sun) sunDir.set(sun[0], sun[1], sun[2]).normalize();
+      U.uDusk.value = dusk * (1 - storm); U.uStorm.value = storm;
       const t = clamp(night, 0, 1);
       U.uNight.value = t;
       U.uTime.value = time;
@@ -331,7 +336,7 @@ export function buildSky(ctx) {
       U.uC4.value.copy(SKY_DAY.c4).lerp(SKY_NIGHT.c4, t);
       U.uGlow.value.copy(SKY_DAY.glow).lerp(SKY_NIGHT.glow, t).lerp(warmGlow, (1 - t) * clamp(warmth, 0, 1) * 0.4);
       U.uSunCol.value.copy(SKY_DAY.sun).lerp(SKY_NIGHT.sun, t);
-      U.uSunPow.value = lerp(1.0, 0.13, t);
+      U.uSunPow.value = (sun && sun[1] < -0.03 ? 0 : 1) * (1 - storm * 0.93);
       if (fogColor) U.uFog.value.copy(fogColor);
     },
   };
@@ -655,9 +660,9 @@ function makePadTexture() {
     const cx = px(-10.6), cz = pz(-7.4), cr = 0.72 * S;
     c.save(); c.strokeStyle = 'rgba(' + CREAM + ',0.5)'; c.lineWidth = 5;
     c.beginPath(); c.arc(cx, cz, cr, 0, TAU); c.stroke();
-    c.beginPath(); c.moveTo(cx, cz - 0.62 * S); c.lineTo(cx, cz + 0.56 * S);
-    c.moveTo(cx - 0.2 * S, cz - 0.3 * S); c.lineTo(cx, cz - 0.64 * S); c.lineTo(cx + 0.2 * S, cz - 0.3 * S); c.stroke(); c.restore();
-    text('N', -10.6, -8.62, 0.32, { alpha: 0.62, weight: 800 });
+    c.beginPath(); c.moveTo(cx - 0.56 * S, cz); c.lineTo(cx + 0.62 * S, cz);
+    c.moveTo(cx + 0.3 * S, cz - 0.2 * S); c.lineTo(cx + 0.64 * S, cz); c.lineTo(cx + 0.3 * S, cz + 0.2 * S); c.stroke(); c.restore();
+    text('N', -9.62, -7.4, 0.32, { alpha: 0.62, weight: 800 });
 
     // 8. service-road chevrons toward the cargo bay
     for (let i = 0; i < 4; i += 1) {
@@ -713,13 +718,15 @@ function makeTrackTexture() {
   }, { repeat: [1, 1] });
 }
 
-export function buildTracks() {
-  const root = group(null, 'rover-tracks');
-  const ctrl = [
+const TRACK_POINTS = [
     [-5.05, -11.6], [-5.26, -12.45], [-5.9, -13.9], [-7.2, -15.9], [-9.3, -18.5], [-12.1, -22.0],
     [-15.0, -26.4], [-17.4, -31.6], [-18.8, -37.6], [-18.6, -44.5], [-17.2, -51.5],
   ];
-  const curve = new THREE.CatmullRomCurve3(ctrl.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'catmullrom', 0.4);
+export const roverRoute = () => new THREE.CatmullRomCurve3(TRACK_POINTS.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'catmullrom', 0.4);
+
+export function buildTracks() {
+  const root = group(null, 'rover-tracks');
+  const curve = roverRoute();
   const N = 72;
   const pts = curve.getPoints(N);
   const tex = makeTrackTexture();

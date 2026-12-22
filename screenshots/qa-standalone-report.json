@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-12-21T11:33:44.158Z",
+  "startedAt": "2026-12-22T11:59:39.913Z",
   "url": "file:///D:/repos/tempchat/miniplant/miniplant-standalone.html",
   "checks": [
     {
@@ -13,9 +13,9 @@
       "detail": "got 45"
     },
     {
-      "name": "5 hotspots rendered",
+      "name": "9 hotspots rendered",
       "ok": true,
-      "detail": "got 5"
+      "detail": "got 9"
     },
     {
       "name": "9 species buttons rendered",
@@ -33,14 +33,34 @@
       "detail": ""
     },
     {
+      "name": "mobile: Mars vista hides rails, shows caption",
+      "ok": true,
+      "detail": "{\"cls\":\"app view-mars\",\"preset\":\"mars\",\"captionOpacity\":1,\"captionVis\":\"visible\",\"railVis\":\"hidden\",\"hotspotsVis\":\"hidden\"}"
+    },
+    {
+      "name": "sim: raycast finds a fixture",
+      "ok": true,
+      "detail": "{\"x\":448,\"y\":260,\"id\":\"growlights\"}"
+    },
+    {
       "name": "raycast finds a plant through canvas",
       "ok": true,
-      "detail": "{\"x\":448,\"y\":544,\"pickId\":\"raft-1-1\",\"wanted\":\"raft-1-1\"}"
+      "detail": "{\"x\":445,\"y\":537,\"pickId\":\"raft-1-1\",\"wanted\":\"raft-1-1\"}"
+    },
+    {
+      "name": "sim: fixture tooltip appears",
+      "ok": true,
+      "detail": "{\"vis\":true,\"text\":\"Спектральный контур\"}"
     },
     {
       "name": "hover tooltip appears for plant",
       "ok": true,
       "detail": "{\"vis\":true,\"text\":\"Салат латук · Грин Оушен\",\"hint\":\"скан\"}"
+    },
+    {
+      "name": "sim: slider sets local time, lamps keep their mode",
+      "ok": true,
+      "detail": "{\"clock\":17.200710266666665,\"light\":\"veg\"}"
     },
     {
       "name": "click on canvas plant selects it",
@@ -53,7 +73,57 @@
       "detail": "Салат латук"
     },
     {
+      "name": "mobile: no horizontal overflow",
+      "ok": true,
+      "detail": "390 vs 390"
+    },
+    {
+      "name": "mobile: telemetry inside viewport",
+      "ok": true,
+      "detail": "{\"x\":10,\"y\":70,\"w\":370,\"h\":125,\"bottom\":195,\"right\":380}"
+    },
+    {
+      "name": "mobile: dock inside viewport",
+      "ok": true,
+      "detail": "{\"x\":6,\"y\":783,\"w\":378,\"h\":53,\"bottom\":836,\"right\":384}"
+    },
+    {
       "name": "close button clears selection",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "mobile: every dock button fits",
+      "ok": true,
+      "detail": "{\"x\":332.640625,\"y\":790,\"width\":39,\"height\":39}"
+    },
+    {
+      "name": "mobile: inspector hidden until selection",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "mobile: at least 3 hotspots on-screen",
+      "ok": true,
+      "detail": "growlights:100,335 mist:110,421 pump:hid console:251,321 scan:36,436 drone:262,448 rover:hid comms:hid solar:hid"
+    },
+    {
+      "name": "mobile: scan hotspot selects plant + opens card",
+      "ok": true,
+      "detail": "{\"kind\":\"plant\",\"id\":\"raft-0-0\"}"
+    },
+    {
+      "name": "mobile: card inside viewport",
+      "ok": true,
+      "detail": "{\"x\":10,\"y\":378,\"w\":370,\"h\":390,\"bottom\":768,\"right\":380}"
+    },
+    {
+      "name": "mobile: card does not cover dock",
+      "ok": true,
+      "detail": "768 vs 783"
+    },
+    {
+      "name": "mobile: close hides inspector",
       "ok": true,
       "detail": ""
     },
@@ -65,7 +135,7 @@
     {
       "name": "humidity rises under mist",
       "ok": true,
-      "detail": "68.1 -> 82.3"
+      "detail": "68.2 -> 82.2"
     },
     {
       "name": "dock mist toggles boost off",
@@ -73,9 +143,29 @@
       "detail": ""
     },
     {
+      "name": "sim: photoperiod dims lamps at 23:00, no solar power",
+      "ok": true,
+      "detail": "{\"light\":\"night\",\"solar\":0}"
+    },
+    {
       "name": "light cycles to bloom",
       "ok": true,
       "detail": "bloom"
+    },
+    {
+      "name": "sim: sol counter increments at midnight",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "sim: lamps return in the morning",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "mobile: mist hotspot works",
+      "ok": true,
+      "detail": "{\"mist\":true,\"sel\":\"mist\"}"
     },
     {
       "name": "light cycles to night",
@@ -88,14 +178,44 @@
       "detail": "veg"
     },
     {
+      "name": "mobile: dock light reaches night",
+      "ok": true,
+      "detail": "night"
+    },
+    {
+      "name": "sim: storm cuts solar output",
+      "ok": true,
+      "detail": "4.27 -> 0.93 kW"
+    },
+    {
+      "name": "sim: pressure shell is shown",
+      "ok": true,
+      "detail": ""
+    },
+    {
       "name": "pump starts via dock and frames the station",
       "ok": true,
       "detail": "{\"cam\":\"pump\",\"sel\":\"pump\"}"
     },
     {
+      "name": "mobile: pump dock focuses station and opens card",
+      "ok": true,
+      "detail": "{\"pump\":true,\"cam\":\"pump\",\"sel\":\"pump\"}"
+    },
+    {
+      "name": "no page errors during mobile flow",
+      "ok": true,
+      "detail": ""
+    },
+    {
       "name": "pump cycle completes and writes journal",
       "ok": true,
       "detail": "took 3s"
+    },
+    {
+      "name": "sim: drone harvests the plant and it regrows",
+      "ok": true,
+      "detail": "{\"kg\":0.2263,\"growth\":0.12,\"hud\":\"0.00\"}"
     },
     {
       "name": "camera preset: garden",
@@ -108,14 +228,39 @@
       "detail": "console"
     },
     {
+      "name": "sim: yard view shows only outdoor hotspots",
+      "ok": true,
+      "detail": "comms,rover,solar"
+    },
+    {
+      "name": "sim: panels are cleaned",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "sim: report is on its way to Earth",
+      "ok": true,
+      "detail": ""
+    },
+    {
       "name": "camera preset: mars",
       "ok": true,
       "detail": "mars"
     },
     {
+      "name": "sim: Earth answers after 24 simulated minutes",
+      "ok": true,
+      "detail": ""
+    },
+    {
       "name": "camera preset: overview",
       "ok": true,
       "detail": "overview"
+    },
+    {
+      "name": "sim: rover drives away",
+      "ok": true,
+      "detail": "-11.4 -> -33.9"
     },
     {
       "name": "species scanner selects tomato",
@@ -136,6 +281,16 @@
       "name": "console hotspot selects + focuses console",
       "ok": true,
       "detail": "{\"sel\":\"console\",\"cam\":\"console\"}"
+    },
+    {
+      "name": "sim: rover returns to its bay",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no page errors during simulation flow",
+      "ok": true,
+      "detail": ""
     },
     {
       "name": "pump hotspot selects, focuses and starts the cycle",
@@ -205,7 +360,7 @@
     {
       "name": "drag orbits camera and stops auto-rotate",
       "ok": true,
-      "detail": "[13.23,10.9,20.13] -> [3.11,13.08,22.48]"
+      "detail": "[13.14,10.9,20.18] -> [2.78,13.12,22.48]"
     },
     {
       "name": "no page errors during desktop flow",
@@ -214,76 +369,6 @@
     },
     {
       "name": "no failed requests during desktop flow",
-      "ok": true,
-      "detail": ""
-    },
-    {
-      "name": "mobile: Mars vista hides rails, shows caption",
-      "ok": true,
-      "detail": "{\"cls\":\"app view-mars\",\"preset\":\"mars\",\"captionOpacity\":1,\"captionVis\":\"visible\",\"railVis\":\"hidden\",\"hotspotsVis\":\"hidden\"}"
-    },
-    {
-      "name": "mobile: no horizontal overflow",
-      "ok": true,
-      "detail": "390 vs 390"
-    },
-    {
-      "name": "mobile: telemetry inside viewport",
-      "ok": true,
-      "detail": "{\"x\":10,\"y\":70,\"w\":370,\"h\":125,\"bottom\":195,\"right\":380}"
-    },
-    {
-      "name": "mobile: dock inside viewport",
-      "ok": true,
-      "detail": "{\"x\":6,\"y\":783,\"w\":378,\"h\":53,\"bottom\":836,\"right\":384}"
-    },
-    {
-      "name": "mobile: inspector hidden until selection",
-      "ok": true,
-      "detail": ""
-    },
-    {
-      "name": "mobile: at least 3 hotspots on-screen",
-      "ok": true,
-      "detail": "growlights:100,335 mist:110,421 pump:hid console:251,321 scan:36,436"
-    },
-    {
-      "name": "mobile: scan hotspot selects plant + opens card",
-      "ok": true,
-      "detail": "{\"kind\":\"plant\",\"id\":\"raft-0-0\"}"
-    },
-    {
-      "name": "mobile: card inside viewport",
-      "ok": true,
-      "detail": "{\"x\":10,\"y\":378,\"w\":370,\"h\":390,\"bottom\":768,\"right\":380}"
-    },
-    {
-      "name": "mobile: card does not cover dock",
-      "ok": true,
-      "detail": "768 vs 783"
-    },
-    {
-      "name": "mobile: close hides inspector",
-      "ok": true,
-      "detail": ""
-    },
-    {
-      "name": "mobile: mist hotspot works",
-      "ok": true,
-      "detail": "{\"mist\":true,\"sel\":\"mist\"}"
-    },
-    {
-      "name": "mobile: dock light reaches night",
-      "ok": true,
-      "detail": "night"
-    },
-    {
-      "name": "mobile: pump dock focuses station and opens card",
-      "ok": true,
-      "detail": "{\"pump\":true,\"cam\":\"pump\",\"sel\":\"pump\"}"
-    },
-    {
-      "name": "no page errors during mobile flow",
       "ok": true,
       "detail": ""
     }
@@ -296,24 +381,23 @@
     "initial": {
       "plants": 45,
       "hydroSites": 3,
-      "meshes": 1733,
+      "meshes": 1257,
       "lights": 11,
-      "drawCalls": 1838,
-      "triangles": 916818,
-      "geometries": 1535,
-      "textures": 202,
+      "drawCalls": 1344,
+      "triangles": 952232,
+      "geometries": 1055,
+      "textures": 208,
       "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3090 (0x00002204) Direct3D11 vs_5_0 ps_5_0, D3D11)",
-      "hotspots": 5,
+      "hotspots": 9,
       "speciesButtons": 9,
-      "interactives": 7,
+      "interactives": 12,
       "canvas": {
         "w": 1440,
         "h": 900
       },
       "introDone": true
     },
-    "fps": 47,
-    "pumpSeconds": 3,
+    "fps": 28,
     "mobileLayout": {
       "vw": 390,
       "vh": 844,
@@ -383,10 +467,10 @@
         {
           "id": "pump",
           "cls": "hotspot is-hidden",
-          "x": -28,
-          "y": -12,
-          "right": 28,
-          "bottom": 13,
+          "x": 326,
+          "y": 555,
+          "right": 382,
+          "bottom": 580,
           "hidden": true
         },
         {
@@ -406,6 +490,42 @@
           "right": 88,
           "bottom": 461,
           "hidden": false
+        },
+        {
+          "id": "drone",
+          "cls": "hotspot",
+          "x": 262,
+          "y": 448,
+          "right": 314,
+          "bottom": 473,
+          "hidden": false
+        },
+        {
+          "id": "rover",
+          "cls": "hotspot is-hidden",
+          "x": -28,
+          "y": -12,
+          "right": 28,
+          "bottom": 13,
+          "hidden": true
+        },
+        {
+          "id": "comms",
+          "cls": "hotspot is-hidden",
+          "x": -28,
+          "y": -12,
+          "right": 28,
+          "bottom": 13,
+          "hidden": true
+        },
+        {
+          "id": "solar",
+          "cls": "hotspot is-hidden",
+          "x": -33,
+          "y": -12,
+          "right": 33,
+          "bottom": 13,
+          "hidden": true
         }
       ]
     },
@@ -442,7 +562,8 @@
         "bottom": 195,
         "right": 380
       }
-    }
+    },
+    "pumpSeconds": 3
   },
-  "finishedAt": "2026-12-21T11:35:23.041Z"
+  "finishedAt": "2026-12-22T12:01:04.885Z"
 }

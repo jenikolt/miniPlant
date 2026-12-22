@@ -350,12 +350,12 @@ export function buildReservoirs(k) {
   G.rbox(pumpG, 2.08, 0.035, 2.38, 0.012, L.graphiteMid, [7.09, 0.2625, -3.24]);
   for (const [fx, fz] of [[6.1, -4.41], [8.08, -4.41], [6.1, -2.07], [8.08, -2.07]]) G.rbox(pumpG, 0.15, 0.13, 0.15, 0.03, M.plasticOrange, [fx, 0.2, fz]);
   k.grate(pumpG, 0.52, 0.19, 7.85, -2.155, { tint: 0x99a39f, y: 0.2815 });
-  k.sign(pumpG, { sub: 'NUTRIENT STATION · 2×45 Л', title: 'СТАНЦИЯ РАСТВОРОВ', titleSize: 48 }, 0.6, 0.108, [6.66, 0.181, -2.033], [0, 0, 0], { bg: '#efe7d7', fg: '#1f1b16', muted: '#6f6659', accent: '#ff7a3a', w: 820, h: 148, glow: 0.16 });
+  k.sign(pumpG, { sub: 'NUTRIENT STATION · 2×550 Л', title: 'СТАНЦИЯ РАСТВОРОВ', titleSize: 48 }, 0.6, 0.108, [6.66, 0.181, -2.033], [0, 0, 0], { bg: '#efe7d7', fg: '#1f1b16', muted: '#6f6659', accent: '#ff7a3a', w: 820, h: 148, glow: 0.16 });
 
   // --- two stock tanks ----------------------------------------------------------------
   const tankDefs = [
-    { id: 'A', name: 'МАКРО', sub: 'STOCK A · N-P-K · 45 Л', tx: P.tankA[0], tz: P.tankA[1], liq: L.liqAmber, base: 1.02, accent: '#ffb45e', topCol: 0xffc27a, topEm: 0x9a5014 },
-    { id: 'B', name: 'МИКРО', sub: 'STOCK B · Ca-Mg · 45 Л', tx: P.tankB[0], tz: P.tankB[1], liq: L.liqTeal, base: 1.0, accent: '#7fe6ff', topCol: 0x8ff2e8, topEm: 0x1b8f86 },
+    { id: 'A', name: 'МАКРО', sub: 'STOCK A · N-P-K · 550 Л', tx: P.tankA[0], tz: P.tankA[1], liq: L.liqAmber, base: 1.02, accent: '#ffb45e', topCol: 0xffc27a, topEm: 0x9a5014 },
+    { id: 'B', name: 'МИКРО', sub: 'STOCK B · Ca-Mg · 550 Л', tx: P.tankB[0], tz: P.tankB[1], liq: L.liqTeal, base: 1.0, accent: '#7fe6ff', topCol: 0x8ff2e8, topEm: 0x1b8f86 },
   ];
   tankDefs.forEach((td, ti) => {
     const { tx, tz } = td;
@@ -423,7 +423,7 @@ export function buildReservoirs(k) {
   G.cyl(pumpG, 0.235, 0.235, 0.06, M.metalLight, [dx, 1.15, dz], { segments: 32 });
   G.cyl(pumpG, 0.05, 0.056, 0.05, M.plasticOrange, [dx, 1.195, dz], { segments: 16 });
   G.torus(pumpG, 0.223, 0.01, M.metalDark, [dx, 1.122, dz], { rotX: PI / 2, radialSeg: 6, tubularSeg: 36 });
-  k.sign(pumpG, { title: 'ДОЗАТОР · pH−', sub: 'ACID DOSE · 2 Л', titleSize: 62 }, 0.23, 0.066, [dx + 0.223 * Math.sin(0.34), 0.9, dz + 0.223 * Math.cos(0.34)], [0, 0.34, 0], { bg: '#1e2524', fg: '#f3ede0', muted: '#b9ae9b', accent: '#5fe2ff', w: 560, h: 160, glow: 0.36 });
+  k.sign(pumpG, { title: 'ДОЗАТОР · pH−', sub: 'ACID DOSE · 120 Л', titleSize: 62 }, 0.23, 0.066, [dx + 0.223 * Math.sin(0.34), 0.9, dz + 0.223 * Math.cos(0.34)], [0, 0.34, 0], { bg: '#1e2524', fg: '#f3ede0', muted: '#b9ae9b', accent: '#5fe2ff', w: 560, h: 160, glow: 0.36 });
   // peristaltic pump head mounted beside the cylinder
   const phx = 7.45, phy = 0.56, phz = -2.42;
   G.box(pumpG, 0.085, 0.055, 0.09, M.metalDark, [7.535, phy, -2.46]);

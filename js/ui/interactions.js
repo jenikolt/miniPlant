@@ -27,7 +27,7 @@ export function createInteractions(ctx, actions, opts = {}) {
     if (site.zone === 'tomato') {
       centers = [
         { p: [x, y + 0.55, z], r: 0.36, s: 1.0 },
-        { p: [x, y + 1.55, z - 0.1], r: 6 * 0.0 + 0.55, s: 1.15 },
+        { p: [x, y + 1.55, z - 0.1], r: 0.55, s: 1.15 },
         { p: [x, y + 2.55, z - 0.15], r: 0.62, s: 1.25 },
         { p: [x, y + 3.45, z - 0.2], r: 0.5, s: 1.05 },
       ];
@@ -89,6 +89,7 @@ export function createInteractions(ctx, actions, opts = {}) {
     raycaster.far = 60;
     const hits = raycaster.intersectObjects(roots, true);
     for (const hit of hits) {
+      if (hit.object.userData.occluder) return null; // solid wall in front of the target
       if (!hit.object.visible && !hit.object.userData.pickKind) continue;
       const t = targetFromObject(hit.object);
       if (t) {

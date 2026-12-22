@@ -5,7 +5,6 @@
 // console, reservoirs + pipe network). This file owns the shared kit, materials and ticking.
 
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as G from '../core/geometry.js';
 import { APP } from '../config.js';
 import { formatClock } from '../state.js';
@@ -170,65 +169,6 @@ function createKit(ctx) {
 // ---------------------------------------------------------------------------
 // Main assembly
 // ---------------------------------------------------------------------------
-// Collapses static opaque meshes that share a material into one draw call per
-// container (console, pump station or zone group). Objects flagged
-// userData.dynamic (liquids, impellers, LEDs, floating raft) stay separate.
-function mergeStatics(root, containers) {
-  root.updateMatrixWorld(true);
-  const containerOf = (o) => {
-    let p = o;
-    while (p && p.parent && p.parent !== root) {
-      if (containers.includes(p)) return p;
-      p = p.parent;
-    }
-    return p || root;
-  };
-  const hasDynamicAncestor = (o) => {
-    let p = o;
-    while (p && p !== root) {
-      if (p.userData && p.userData.dynamic) return true;
-      p = p.parent;
-    }
-    return false;
-  };
-  const buckets = new Map();
-  root.traverse((o) => {
-    if (!o.isMesh || o.isInstancedMesh) return;
-    if (o.userData.dynamic || hasDynamicAncestor(o)) return;
-    const mat = o.material;
-    if (!mat || Array.isArray(mat) || mat.transparent) return;
-    const geo = o.geometry;
-    if (!geo || !geo.attributes || !geo.attributes.position || !geo.attributes.normal || !geo.attributes.uv) return;
-    if (geo.attributes.position.count > 24000) return;
-    const box = containerOf(o);
-    const key = box.uuid + '|' + mat.uuid + '|' + (geo.index ? 'i' : 'n') + '|' + (o.castShadow ? 1 : 0) + (o.receiveShadow ? 1 : 0) + '|' + o.renderOrder;
-    let b = buckets.get(key);
-    if (!b) { b = { box, mat, cast: o.castShadow, receive: o.receiveShadow, order: o.renderOrder, geos: [], meshes: [] }; buckets.set(key, b); }
-    const g = geo.clone();
-    g.applyMatrix4(o.matrixWorld);
-    b.geos.push(g);
-    b.meshes.push(o);
-  });
-  for (const b of buckets.values()) {
-    if (b.meshes.length < 2) { b.geos.forEach((g) => g.dispose()); continue; }
-    let merged = null;
-    try { merged = mergeGeometries(b.geos, false); } catch (e) { merged = null; }
-    b.geos.forEach((g) => g.dispose());
-    if (!merged) continue;
-    for (const m of b.meshes) {
-      if (m.parent) m.parent.remove(m);
-      m.geometry.dispose();
-    }
-    const mesh = new THREE.Mesh(merged, b.mat);
-    mesh.name = 'merged:' + (b.mat.name || b.mat.type);
-    mesh.castShadow = b.cast;
-    mesh.receiveShadow = b.receive;
-    mesh.renderOrder = b.order;
-    mesh.matrixAutoUpdate = false;
-    b.box.add(mesh);
-  }
-}
-
 // Tiny trim pieces (bolts, collars, ticks, short wires) are skipped in the shadow pass.
 function trimShadowCasters(root) {
   root.traverse((o) => {
@@ -261,7 +201,7 @@ export function createHydroponics(ctx) {
   root.add(tower, trellis, consoleGroup, reservoirs.group);
 
   // --- 3. Static batching + interactive tagging -------------------------------
-  mergeStatics(root, [consoleGroup, reservoirs.pumpGroup]);
+  G.mergeStatics(root, [consoleGroup, reservoirs.pumpGroup]);
   trimShadowCasters(root);
   G.tagInteractive(consoleGroup, 'console');
   G.tagInteractive(reservoirs.pumpGroup, 'pump');
@@ -273,7 +213,7 @@ export function createHydroponics(ctx) {
   const screens = kit.screens;
   function drawScreens(state) {
     const st = state && state.env ? state : FALLBACK_STATE;
-    const payload = { env: st.env, lightMode: st.lightMode || 'veg', clock: formatClock(st), sol: APP.sol };
+    const payload = { env: st.env, lightMode: st.lightMode || 'veg', clock: formatClock(st), sol: st.sol || APP.sol };
     for (const scr of screens) scr.draw(payload);
   }
 

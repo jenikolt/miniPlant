@@ -4,7 +4,8 @@
 
 import * as THREE from 'three';
 import * as G from '../core/geometry.js';
-import { MIST_NOZZLES, INTERACTIVE_ANCHORS } from '../layout.js';
+import { MIST_NOZZLES } from '../layout.js';
+import { daylight } from '../state.js';
 
 const TAU = Math.PI * 2;
 
@@ -67,11 +68,15 @@ export function createLighting(ctx) {
 
   const ledBase = { green: 0x63ff96, amber: 0xffb347, orange: 0xff7a3a, red: 0xff4b3e, cyan: 0x5fe2ff, blue: 0x4f7dff, white: 0xfff6e8, mint: 0xa9f2c8 };
 
+  const FILL_DAY = new THREE.Color(0xffdcbe), FILL_NIGHT = new THREE.Color(0x7a97c9);
+  const AMB_DAY = new THREE.Color(0xffe2c8), AMB_NIGHT = new THREE.Color(0x6d86ba);
+
   function update(dt, time) {
     const mode = state.lightMode;
     const isVeg = mode === 'veg';
     const isBloom = mode === 'bloom';
-    const isNight = mode === 'night';
+    const isNight = mode === 'night';             // lamps on standby
+    const dark = 1 - daylight(state.clock) * (1 - state.storm * 0.55); // outside light
     const k = 1 - Math.exp(-dt * 2.6); // smooth mode transitions
 
     // Target colour & intensities per lighting recipe.
@@ -82,10 +87,10 @@ export function createLighting(ctx) {
       gutter: isVeg ? 7.0 : isBloom ? 10.5 : 0.8,
       tomato: isVeg ? 7.0 : isBloom ? 10 : 0.9,
       console: isVeg ? 4.8 : isBloom ? 4.8 : 6.8,
-      fill: isVeg ? 5.0 : isBloom ? 4.6 : 1.7,
+      fill: (isNight ? 1.6 : 5.4) * (1 - dark * 0.45) + (isNight ? (1 - dark) * 3.4 : 0),
       pink: isVeg ? 1.95 : isBloom ? 0.28 : 0.055,
       warmGrow: isVeg ? 1.45 : isBloom ? 2.2 : 0.06,
-      coolGrow: isVeg ? 0.42 : isBloom ? 0.55 : 2.55,
+      coolGrow: isNight ? 2.55 : 0.45 + dark * 1.5,
       whiteGrow: isVeg ? 1.72 : isBloom ? 1.15 : 0.04,
       mintGrow: isVeg ? 1.45 : isBloom ? 1.3 : 0.3,
     };
@@ -111,10 +116,10 @@ export function createLighting(ctx) {
     consoleLight.intensity = cur.console;
     consoleLight.color.set(0x8fe8d8);
     fill.intensity = cur.fill;
-    fill.color.set(isNight ? 0x7a97c9 : 0xffd6b4);
-    ambient.intensity = isNight ? 0.2 : 0.09;
-    ambient.color.set(isNight ? 0x6d86ba : 0xffe2c8);
-    ctx.scene.environmentIntensity = isNight ? 0.2 : 0.46;
+    fill.color.copy(FILL_DAY).lerp(FILL_NIGHT, isNight ? dark : dark * 0.25);
+    ambient.intensity = 0.16 + dark * 0.08;
+    ambient.color.copy(AMB_DAY).lerp(AMB_NIGHT, dark);
+    ctx.scene.environmentIntensity = 0.62 - dark * (isNight ? 0.4 : 0.26);
 
     // Mist boost raises cool scatter around the raft.
     const boost = state.mistBoost ? 1 : 0;
@@ -158,7 +163,7 @@ export function createLighting(ctx) {
 
     // Mist, dust, nozzles.
     mist.update(dt, time, state, { isNight, isBloom, isVeg });
-    dust.update(dt, time, _tmpColor.set(isNight ? 0x9fc5ff : 0xffe2c2));
+    dust.update(dt, time, _tmpColor.set(dark > 0.6 ? 0x9fc5ff : 0xffe2c2));
     for (const n of nozzles) n.userData.tick && n.userData.tick(time, state);
     tracker.update(time, state);
   }

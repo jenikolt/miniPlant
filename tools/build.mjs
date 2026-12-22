@@ -19,6 +19,8 @@ const result = await build({
   target: ['es2020'],
   minify: true,
   legalComments: 'none',
+  // Baked maps and models live inside the bundle: file:// blocks fetch() and taints textures.
+  loader: { '.webp': 'dataurl', '.glb': 'binary' },
   outfile: 'dist/miniplant.bundle.js',
   logLevel: 'warning',
 });
@@ -45,10 +47,11 @@ for (const file of ['fonts.css', 'base.css', 'hud.css', 'responsive.css']) {
 
 // Remove external stylesheet links; inline merged CSS.
 index = index.replace(/^[ \t]*<link rel="stylesheet"[^>]*\/>\r?\n/gm, '');
-index = index.replace('</head>', '  <!-- Inlined styles (fonts as data URIs) -->\n  <style>\n' + css.replace(/<\/style/gi, '<\\/style') + '\n  </style>\n</head>');
+// Function replacers: minified code may contain "$&", which a plain replacement string would expand.
+index = index.replace('</head>', () => '  <!-- Inlined styles (fonts as data URIs) -->\n  <style>\n' + css.replace(/<\/style/gi, '<\\/style') + '\n  </style>\n</head>');
 // Replace the classic bundle tag (and its comment) with the inline bundle.
 index = index.replace(/^[ \t]*<!-- Classic IIFE bundle:[^\n]*-->\r?\n/m, '');
-index = index.replace(/<script src="\.\/dist\/miniplant\.bundle\.js" defer><\/script>/, '<script>\n' + bundle.replace(/<\/script/gi, '<\\/script') + '\n</script>');
+index = index.replace(/<script src="\.\/dist\/miniplant\.bundle\.js" defer><\/script>/, () => '<script>\n' + bundle.replace(/<\/script/gi, '<\\/script') + '\n</script>');
 const leftovers = index.match(/(?:href|src)="\.\/(?:css|js|dist|node_modules|assets)\//g);
 if (leftovers) throw new Error('Standalone still references local files: ' + leftovers.join(', '));
 await writeFile(path.join(ROOT, 'miniplant-standalone.html'), index, 'utf8');

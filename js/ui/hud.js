@@ -7,7 +7,7 @@ import {
   LIGHT_MODES, SPECIES, SPECIES_ORDER, INTERACTIVE, HOTSPOTS, LOADING_STEPS,
 } from '../config.js';
 import { INTERACTIVE_ANCHORS, ZONES } from '../layout.js';
-import { formatClockSeconds } from '../state.js';
+import { formatClockSeconds, isRipe } from '../state.js';
 
 const SHORT_NAMES = {
   'lettuce-green': 'Салат', 'lettuce-red': 'Лолло росса', 'tomato-cherry': 'Томат черри',
@@ -15,7 +15,7 @@ const SHORT_NAMES = {
   wheat: 'Пшеница', mint: 'Мята', 'chili-pepper': 'Перец чили',
 };
 const HOTSPOT_NUDGE = {
-  growlights: [0, -10], mist: [-16, 8], pump: [-66, -18], console: [0, -8], scan: [10, 8],
+  growlights: [0, -10], mist: [-16, 8], pump: [-66, -18], console: [0, -8], scan: [10, 8], drone: [0, 0], rover: [0, 0], comms: [0, 0], solar: [0, 0],
 };
 const fmt = {
   temp: (v) => v.toFixed(1),
@@ -25,6 +25,9 @@ const fmt = {
   ph: (v) => v.toFixed(2),
   ec: (v) => v.toFixed(2),
   co2: (v) => String(Math.round(v)),
+  battery: (v) => String(Math.round(v)),
+  solar: (v) => v.toFixed(1),
+  load: (v) => v.toFixed(1),
 };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -71,6 +74,8 @@ export function initHUD(ctx, actions) {
     pumpLabel: $('#dock-pump-label'),
     tourLabel: $('#dock-tour-label'),
     cams: $$('[data-camera]'),
+    solbar: $('#solbar'), timeInput: $('#time-input'), sols: $$('[data-sol]'), basket: $('#basket-kg'),
+    btnStorm: $('[data-dock="storm"]'), btnFast: $('[data-dock="fast"]'), btnShell: $('[data-dock="shell"]'),
     values: {},
     sparkLine: {},
     sparkFill: {},
@@ -186,6 +191,14 @@ export function initHUD(ctx, actions) {
     if (camBtn) { if (actions.onCamera) actions.onCamera(camBtn.dataset.camera); }
     releaseFocus(e);
   });
+  els.solbar.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-dock]');
+    if (b && actions.onDock) { actions.onDock(b.dataset.dock); syncControls(); releaseFocus(e); }
+  });
+  let scrubbing = false;
+  els.timeInput.addEventListener('pointerdown', () => { scrubbing = true; });
+  window.addEventListener('pointerup', () => { if (scrubbing) { scrubbing = false; els.timeInput.blur(); } });
+  els.timeInput.addEventListener('input', () => { if (actions.onTime) actions.onTime(Number(els.timeInput.value)); });
   els.speciesList.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-species]');
     if (btn && actions.onSpecies) actions.onSpecies(btn.dataset.species);
@@ -206,6 +219,7 @@ export function initHUD(ctx, actions) {
     if (a === 'close' && actions.onCloseSelection) actions.onCloseSelection();
     else if (a === 'primary' && actions.onPrimary) actions.onPrimary();
     else if (a === 'secondary' && actions.onSecondary) actions.onSecondary();
+    else if (a === 'harvest' && actions.onHarvest) actions.onHarvest();
     releaseFocus(e);
   });
 
@@ -235,6 +249,17 @@ export function initHUD(ctx, actions) {
     releaseFocus(e);
   });
 
+  // Markers behind a panel are hidden: they would be unclickable and muddle the text.
+  let panelRects = [], panelsAt = 0;
+  function coveredByPanel(x, y) {
+    const now = performance.now();
+    if (now - panelsAt > 300) {
+      panelsAt = now;
+      panelRects = $$('.hero, .telemetry, .journal, .inspector, .catalogue').map((el) => (getComputedStyle(el).visibility === 'hidden' ? null : el.getBoundingClientRect())).filter((r) => r && r.width > 0);
+    }
+    return panelRects.some((r) => x > r.left - 14 && x < r.right + 14 && y > r.top - 14 && y < r.bottom + 14);
+  }
+
   function updateHotspots() {
     const cam = ctx.camera;
     if (!cam) return;
@@ -244,13 +269,13 @@ export function initHUD(ctx, actions) {
       const el = hotspotEls[hDef.id];
       if (!el) continue;
       const a = INTERACTIVE_ANCHORS[hDef.id];
-      if (!a) { el.classList.add('is-hidden'); continue; }
+      if (!a || (hDef.view || '') !== (state.cameraPreset === 'yard' ? 'yard' : '')) { el.classList.add('is-hidden'); continue; }
       anchorVec.set(a[0], a[1], a[2]);
       anchorVec.project(cam);
       const x = (anchorVec.x * 0.5 + 0.5) * w;
       const y = (-anchorVec.y * 0.5 + 0.5) * h;
       const nudge = HOTSPOT_NUDGE[hDef.id] || [0, 0];
-      const visible = show && anchorVec.z > -1 && anchorVec.z < 1 && x > -40 && x < w + 40 && y > -30 && y < h + 30;
+      const visible = show && anchorVec.z > -1 && anchorVec.z < 1 && x > -40 && x < w + 40 && y > -30 && y < h + 30 && !coveredByPanel(x + nudge[0], y + nudge[1]);
       el.classList.toggle('is-hidden', !visible);
       if (visible) el.style.transform = 'translate3d(' + (x + nudge[0]).toFixed(1) + 'px,' + (y + nudge[1]).toFixed(1) + 'px,0) translate(-50%,-50%)';
     }
@@ -320,7 +345,7 @@ export function initHUD(ctx, actions) {
     const now = performance.now();
     if (!force && now - lastTelemetryAt < 100) return;
     lastTelemetryAt = now;
-    const env = state.env;
+    const env = { ...state.env, ...state.energy };
     for (const key of Object.keys(els.values)) {
       const fn = fmt[key];
       if (fn) els.values[key].textContent = fn(env[key]);
@@ -333,6 +358,10 @@ export function initHUD(ctx, actions) {
       if (els.sparkFill[key]) els.sparkFill[key].setAttribute('d', p.fill);
     }
     if (els.clock) els.clock.textContent = formatClockSeconds(state);
+    els.sols.forEach((n) => { const v = String(state.sol); if (n.textContent !== v) n.textContent = v; });
+    if (els.basket) els.basket.textContent = state.basket.kg.toFixed(2);
+    if (!scrubbing) els.timeInput.value = (state.clock / 3600).toFixed(2);
+    els.timeInput.setAttribute('aria-valuetext', formatClockSeconds(state).slice(0, 5));
     // Inspector live fragments (values, statuses, action labels change only here)
     syncLiveFragments();
     // Env status line
@@ -340,7 +369,9 @@ export function initHUD(ctx, actions) {
     let cls = '';
     if (state.pumpActive) { status = 'Цикл питания: дозирование A/B · насос работает'; cls = 'is-warn'; }
     else if (state.mistBoost) { status = 'Аэрозольный контур активен · цель RH 84%'; cls = 'is-cool'; }
-    else if (state.lightMode === 'night') { status = 'Ночной контур · дежурный свет 38 µmol'; cls = 'is-cool'; }
+    else if (state.energy.battery < 12) { status = 'Энергосбережение · батарея ' + Math.round(state.energy.battery) + '%'; cls = 'is-warn'; }
+    else if (state.stormOn) { status = 'Пыльная буря · выработка панелей снижена'; cls = 'is-warn'; }
+    else if (state.lightMode === 'night') { status = 'Дежурный свет · ' + Math.round(state.env.ppfd) + ' µmol'; cls = 'is-cool'; }
     else if (state.lightMode === 'bloom') { status = 'Спектр цветения · упор на плодоношение'; }
     if (els.envStatus) els.envStatus.textContent = status;
     if (els.envFoot) els.envFoot.className = 'telemetry__foot' + (cls ? ' ' + cls : '');
@@ -358,6 +389,17 @@ export function initHUD(ctx, actions) {
       else if (k === 'ppfd') n.textContent = Math.round(env.ppfd) + ' µmol';
       else if (k === 'clock') n.textContent = formatClockSeconds(state).slice(0, 5);
     });
+    const plant = state.selectedKind === 'plant' ? state.plants[state.selectedId] : null;
+    if (plant) {
+      for (const key of ['growth', 'water']) {
+        const pct = Math.floor(plant[key] * 100) + '%';
+        const num = els.inspectorBody.querySelector('[data-plant="' + key + '"]'), bar = els.inspectorBody.querySelector('[data-plant-bar="' + key + '"]');
+        if (num) num.textContent = pct;
+        if (bar) bar.style.setProperty('--v', pct);
+      }
+      const btn = els.inspectorBody.querySelector('[data-action="harvest"]');
+      if (btn) { btn.disabled = !isRipe(plant); btn.lastChild.textContent = isRipe(plant) ? 'Собрать урожай' : 'Растёт…'; }
+    }
     const st = els.inspectorBody.querySelector('[data-live-status]');
     if (st) {
       if (state.selectedKind === 'interactive' && state.selectedId === 'growlights') {
@@ -367,17 +409,17 @@ export function initHUD(ctx, actions) {
       } else if (state.selectedKind === 'interactive' && state.selectedId === 'pump') {
         st.textContent = state.pumpActive ? 'Насос работает · дозирование A/B' : 'pH ' + env.ph.toFixed(2) + ' · EC ' + env.ec.toFixed(2) + ' · контур готов';
       } else if (state.selectedKind === 'interactive' && state.selectedId === 'console') {
-        st.textContent = 'Смена Sol 47 · ' + formatClockSeconds(state).slice(0, 5) + ' LMST · 12 каналов';
+        st.textContent = 'Смена Sol ' + state.sol + ' · ' + formatClockSeconds(state).slice(0, 5) + ' LMST · 12 каналов';
       } else if (state.selectedKind === 'plant') {
-        st.textContent = 'Сканер: ' + state.selectedId + ' · Sol 47 · норма';
+        st.textContent = 'Сканер: ' + state.selectedId + ' · ' + (plant.water < 0.25 ? 'нужен полив' : isRipe(plant) ? 'готово к сбору' : 'вегетация');
+      } else if (state.selectedKind === 'interactive' && state.selectedId === 'solar') {
+        st.textContent = 'Пыль ' + Math.round(state.panelDust * 100) + '% · ' + state.energy.solar.toFixed(1) + ' кВт';
+      } else if (state.selectedKind === 'interactive' && state.selectedId === 'comms') {
+        st.textContent = state.messages.length ? 'В пути сообщений: ' + state.messages.length : 'Канал свободен';
+      } else if (state.selectedKind === 'interactive' && state.selectedId === 'rover') {
+        st.textContent = { park: 'На стоянке BAY-02', out: 'Едет к дюнам', sample: 'Берёт пробу грунта', back: 'Возвращается' }[ctx.roverMode ? ctx.roverMode() : 'park'];
       }
     }
-  }
-
-  function interactiveStatusText(id) {
-    const env = state.env;
-    if (id === 'growlights') return 'Режим: __MODE__';
-    return '';
   }
 
   function renderInspector() {
@@ -395,16 +437,18 @@ export function initHUD(ctx, actions) {
         '<h2>' + esc(sp.name) + '</h2>',
         '<div class="inspector__latin"><em>' + esc(sp.latin) + '</em> · ' + esc(sp.cultivar) + '</div>',
         '</div><button class="inspector__close" type="button" data-action="close" aria-label="Закрыть карточку">' + icon('close') + '</button></div>',
-        '<div class="chips"><span class="chip chip--accent">' + esc(zoneLabel) + '</span><span class="chip">Sol 47</span><span class="chip">Гидропоника</span></div>',
+        '<div class="chips"><span class="chip chip--accent">' + esc(zoneLabel) + '</span><span class="chip">Sol ' + state.sol + '</span><span class="chip">Гидропоника</span></div>',
         '<p class="inspector__desc">' + esc(sp.note) + '</p>',
         '<div class="stats">',
-        '<div class="stat"><div class="stat__top"><span>Тургор листа</span><strong>' + sp.hydration + '%</strong></div><div class="stat__bar"><i style="--v:' + sp.hydration + '%"></i></div></div>',
-        '<div class="stat stat--mint"><div class="stat__top"><span>Биомасса</span><strong>' + sp.biomass + ' г</strong></div><div class="stat__bar"><i style="--v:' + clamp(Math.round(sp.biomass / 1500 * 100), 16, 100) + '%"></i></div></div>',
+        '<div class="stat"><div class="stat__top"><span>Зрелость</span><strong data-plant="growth"></strong></div><div class="stat__bar"><i data-plant-bar="growth"></i></div></div>',
+        '<div class="stat stat--cyan"><div class="stat__top"><span>Влага субстрата</span><strong data-plant="water"></strong></div><div class="stat__bar"><i data-plant-bar="water"></i></div></div>',
+        '<div class="stat stat--mint"><div class="stat__top"><span>Биомасса зрелого растения</span><strong>' + sp.biomass + ' г</strong></div><div class="stat__bar"><i style="--v:' + clamp(Math.round(sp.biomass / 1500 * 100), 16, 100) + '%"></i></div></div>',
         '</div>',
         '<div class="facts"><div class="fact"><span>Сорт</span><strong>' + esc(sp.cultivar) + '</strong></div><div class="fact"><span>Цикл</span><strong>' + esc(sp.cycle) + '</strong></div><div class="fact"><span>Урожай</span><strong>' + esc(sp.yield) + '</strong></div></div>',
-        '<div class="inspector__note"><b>Световой рецепт:</b> ' + esc(sp.light) + '. <b>Зона:</b> ' + esc(sp.zone) + '.</div>',
-        '<div class="inspector__actions"><button class="btn btn--primary" type="button" data-action="primary">' + icon('focus') + 'Показать крупнее</button><button class="btn btn--ghost" type="button" data-action="secondary" aria-label="Следующее растение">' + icon('arrow') + '</button></div>',
-        '<div class="inspector__status"><i></i><span data-live-status>Сканер: ' + esc(state.selectedId || '') + ' · Sol 47 · норма</span></div>',
+        '<div class="inspector__note"><b>Световой рецепт:</b> ' + (sp.light === '#ffb45e' || sp.light === '#ffc27a' ? 'янтарный, «Цветение»' : 'розовый, «Вегетация»') + '. <b>Узел:</b> ' + esc(state.selectedId) + '.</div>',
+        '<div class="inspector__actions"><button class="btn btn--primary" type="button" data-action="harvest">' + icon('leaf') + '<span>Собрать урожай</span></button></div>',
+        '<div class="inspector__actions"><button class="btn btn--ghost btn--wide" type="button" data-action="primary">' + icon('focus') + 'Показать крупнее</button><button class="btn btn--ghost" type="button" data-action="secondary" aria-label="Следующее растение">' + icon('arrow') + '</button></div>',
+        '<div class="inspector__status"><i></i><span data-live-status>Сканер: ' + esc(state.selectedId || '') + '</span></div>',
       ].join('');
     } else if (state.selectedKind === 'interactive' && INTERACTIVE[state.selectedId]) {
       const meta = INTERACTIVE[state.selectedId];
@@ -434,10 +478,10 @@ export function initHUD(ctx, actions) {
         '<div class="inspector__kicker">' + icon('leaf') + 'Путеводитель · ARES-04</div>',
         '<h2>Оранжерея ждёт вас</h2>',
         '</div></div>',
-        '<p class="inspector__desc">Нажмите на <b>светящийся маркер</b> или предмет: лампы, туман, насос и растения откликнутся на прикосновение.</p>',
+        '<p class="inspector__desc">Нажмите на <b>светящийся маркер</b> или предмет: лампы, туман, насос и растения откликнутся. Время сола можно двигать ползунком сверху, ровер и мачта ждут на виде «Двор».</p>',
         '<div class="quick-hints">',
         '<span class="quick-hint">' + icon('sun') + 'Свет · туман · полив</span>',
-        '<span class="quick-hint">' + icon('scan') + 'Скан растений</span>',
+        '<span class="quick-hint">' + icon('scan') + 'Скан и урожай</span>',
         '<span class="quick-hint">' + icon('orbit') + 'Облёт сцены</span>',
         '</div>',
         '<div class="inspector__status"><i></i><span>Система готова · выберите объект</span></div>',
@@ -489,6 +533,9 @@ export function initHUD(ctx, actions) {
       els.btnTour.classList.toggle('is-active', state.autoRotate);
       els.btnTour.setAttribute('aria-pressed', state.autoRotate ? 'true' : 'false');
       if (els.tourLabel) els.tourLabel.textContent = state.autoRotate ? 'вкл' : 'пауза';
+    }
+    for (const [btn, on] of [[els.btnStorm, state.stormOn], [els.btnFast, state.timeFast], [els.btnShell, state.shell]]) {
+      btn.classList.toggle('is-active', on); btn.setAttribute('aria-pressed', on ? 'true' : 'false');
     }
     els.cams.forEach((b) => b.classList.toggle('is-active', b.dataset.camera === state.cameraPreset));
     if (els.soundBtn) {
