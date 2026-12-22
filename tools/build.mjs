@@ -3,6 +3,7 @@
 // Usage: npm run build   → dist/miniplant.bundle.js + miniplant-standalone.html
 import { build } from 'esbuild';
 import { readFile, writeFile, mkdir, readdir } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -45,6 +46,8 @@ for (const file of ['fonts.css', 'base.css', 'hud.css', 'responsive.css']) {
   css += '\n/* ===== ' + file + ' ===== */\n' + text;
 }
 
+// The single file is not installable: drop the manifest and icon links.
+index = index.replace(/^[ \t]*<link rel="(?:manifest|apple-touch-icon)"[^>]*\/>\r?\n/gm, '');
 // Remove external stylesheet links; inline merged CSS.
 index = index.replace(/^[ \t]*<link rel="stylesheet"[^>]*\/>\r?\n/gm, '');
 // Function replacers: minified code may contain "$&", which a plain replacement string would expand.
@@ -52,11 +55,24 @@ index = index.replace('</head>', () => '  <!-- Inlined styles (fonts as data URI
 // Replace the classic bundle tag (and its comment) with the inline bundle.
 index = index.replace(/^[ \t]*<!-- Classic IIFE bundle:[^\n]*-->\r?\n/m, '');
 index = index.replace(/<script src="\.\/dist\/miniplant\.bundle\.js" defer><\/script>/, () => '<script>\n' + bundle.replace(/<\/script/gi, '<\\/script') + '\n</script>');
-const leftovers = index.match(/(?:href|src)="\.\/(?:css|js|dist|node_modules|assets)\//g);
+const leftovers = index.match(/(?:href|src)="\.\/(?:css|js|dist|node_modules|assets)\/|href="\.\/manifest/g);
 if (leftovers) throw new Error('Standalone still references local files: ' + leftovers.join(', '));
 await writeFile(path.join(ROOT, 'miniplant-standalone.html'), index, 'utf8');
+
+// --- service worker: precache list + content hash --------------------------------
+const list = async (dir, ext) => (await readdir(path.join(ROOT, dir))).filter((n) => n.endsWith(ext)).sort().map((n) => './' + dir + '/' + n);
+const files = ['./', './manifest.webmanifest', './dist/miniplant.bundle.js',
+  ...await list('css', '.css'), ...await list('assets/fonts', '.woff2'), ...await list('assets/icons', '.png')];
+const template = await read('tools/sw.template.js');
+const hash = createHash('sha256').update(template);
+for (const file of files) hash.update(file).update(await readFile(path.join(ROOT, file === './' ? 'index.html' : file)));
+const version = hash.digest('hex').slice(0, 12);
+await writeFile(path.join(ROOT, 'sw.js'), template
+  .replace('// MINIPLANT service worker. Source: tools/sw.template.js; sw.js is', '// MINIPLANT service worker. DO NOT EDIT: source is tools/sw.template.js, this file is')
+  .replace('__VERSION__', version).replace('__FILES__', () => JSON.stringify(files, null, 2)), 'utf8');
 
 const kb = (n) => (n / 1024).toFixed(0) + ' KB';
 console.log('Built dist/miniplant.bundle.js  ' + kb(Buffer.byteLength(bundle)));
 console.log('Built miniplant-standalone.html ' + kb(Buffer.byteLength(index)) + '  (single file, zero dependencies)');
+console.log('Built sw.js                     ' + files.length + ' files, version ' + version);
 console.log('Open either one by double-click: no server needed.');

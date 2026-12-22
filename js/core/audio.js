@@ -9,11 +9,15 @@ export class AudioEngine {
     this.nodes = [];
     this.chirpTimer = null;
     this.mode = 'veg';
+    // iOS stops the context when the app goes to the background.
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && this.enabled && this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
+    });
   }
 
   async enable() {
     if (!this.ctx) this._build();
-    if (this.ctx.state === 'suspended') await this.ctx.resume();
+    if (this.ctx.state !== 'running') await this.ctx.resume();
     this.enabled = true;
     const now = this.ctx.currentTime;
     this.master.gain.cancelScheduledValues(now);

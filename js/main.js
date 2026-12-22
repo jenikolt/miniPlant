@@ -15,6 +15,7 @@ import * as TX from './core/textures.js';
 import * as G from './core/geometry.js';
 import { createMaterials } from './core/materials.js';
 import { audio } from './core/audio.js';
+import { registerServiceWorker } from './core/pwa.js';
 import { createMars } from './world/mars.js';
 import { createHabitat } from './world/habitat.js';
 import { createHydroponics } from './world/hydroponics.js';
@@ -71,7 +72,7 @@ async function boot() {
     failBeforeHUD('WebGL недоступен. Откройте страницу в современном браузере с аппаратным ускорением.');
     return;
   }
-  const isHandheld = window.matchMedia('(max-width: 860px)').matches;
+  const isHandheld = window.matchMedia('(max-width: 860px), (max-width: 960px) and (max-height: 500px)').matches;
   let pixelRatio = Math.min(window.devicePixelRatio || 1, lowPower ? 1 : isHandheld ? 1.5 : 1.65);
   renderer.setPixelRatio(pixelRatio);
   renderer.setSize(window.innerWidth, window.innerHeight, false);
@@ -614,7 +615,7 @@ async function boot() {
   // --- Resize ------------------------------------------------------------------
   function onResize() {
     const w = window.innerWidth, h = window.innerHeight;
-    const cap = lowPower ? 1 : window.matchMedia('(max-width: 860px)').matches ? 1.5 : 1.65;
+    const cap = lowPower ? 1 : window.matchMedia('(max-width: 860px), (max-width: 960px) and (max-height: 500px)').matches ? 1.5 : 1.65;
     pixelRatio = Math.min(window.devicePixelRatio || 1, cap);
     renderer.setPixelRatio(pixelRatio);
     renderer.setSize(w, h, false);
@@ -738,6 +739,7 @@ async function boot() {
   animate();
 }
 
+registerServiceWorker();
 boot().catch((err) => {
   console.error('[MINIPLANT] fatal', err);
   failBeforeHUD('Ошибка запуска: ' + (err && err.message ? err.message : 'неизвестная ошибка'));

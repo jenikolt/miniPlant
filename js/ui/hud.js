@@ -138,7 +138,7 @@ export function initHUD(ctx, actions) {
     document.body.classList.remove('is-loading');
     setTimeout(() => { els.intro.classList.add('is-done'); }, 880);
     if (actions.onIntroDone) actions.onIntroDone();
-    if (window.matchMedia && window.matchMedia('(max-width: 860px)').matches) {
+    if (window.matchMedia && window.matchMedia('(max-width: 860px), (max-width: 960px) and (max-height: 500px)').matches) {
       setTimeout(() => { toast('Нажмите на маркер или растение — оранжерея откликнется', 'info', 3600); }, 1600);
     }
   }

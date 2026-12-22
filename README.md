@@ -21,6 +21,18 @@
 
 ---
 
+## Онлайн и установка (PWA)
+
+**Страница:** <https://jenikolt.github.io/miniPlant/>
+
+- **iPhone / iPad:** откройте ссылку в Safari → «Поделиться» → «На экран „Домой“» → «Добавить». Иконка открывает MINIPLANT на весь экран.
+- **Android / компьютер:** Chrome или Edge → меню → «Установить приложение».
+- **Офлайн:** после первой загрузки (около 2,3 МБ) приложение работает без сети. Service worker `sw.js` хранит страницу, стили, бандл, шрифты и иконки. Новая версия скачивается в фоне и видна при следующем запуске.
+
+**Публикация:** `npm run deploy` собирает проект и отправляет только файлы сайта в ветку `gh-pages`. `sw.js` создаёт сборка из `tools/sw.template.js`; версия кеша — хеш содержимого. Иконки из `assets/icons/icon.svg` создаёт `npm run icons`.
+
+---
+
 ## Запуск без сервера
 
 Требования: современный браузер с **WebGL 2** (Chrome, Edge, Firefox, Safari). Node.js, интернет и локальный сервер не нужны.
@@ -143,6 +155,8 @@ miniplant/
 ├─ miniplant-standalone.html  один файл для переноса: CSS + шрифты + JS внутри (2,2 МБ)
 ├─ dist/
 │  └─ miniplant.bundle.js     собранный IIFE-бандл: Three.js + все модули (1,7 МБ)
+├─ manifest.webmanifest       манифест PWA: имя, иконки, полноэкранный режим
+├─ sw.js                      service worker для офлайна (создаёт сборка)
 ├─ server.mjs                 необязательный статический сервер (порт 4173)
 ├─ package.json               скрипты build / start / check / qa / qa:file / qa:standalone
 ├─ assets/models, baked/      дрон (GLB) и карты AO (WebP), встраиваются при сборке
@@ -162,6 +176,7 @@ miniplant/
 │  │  ├─ textures.js          процедурные Canvas-текстуры, декали, 3 живых экрана
 │  │  ├─ materials.js         PBR-библиотека, env-map (PMREM), эмиссивные LED и grow-материалы
 │  │  ├─ geometry.js          хелперы примитивов, труб, баков, контактных теней, тегирования
+│  │  ├─ pwa.js               регистрация service worker
 │  │  └─ audio.js             генеративный WebAudio-эмбиент и UI-звуки
 │  ├─ ui/
 │  │  ├─ hud.js               HUD: телеметрия, карточки, каталог, хотспоты, интро, тосты
@@ -187,6 +202,9 @@ miniplant/
 │     └─ mars-terrain.js      шейдерное небо, рельеф, мезы, камни, разметка, колеи
 ├─ tools/
 │  ├─ build.mjs               esbuild-сборка бандла и single-file HTML (шрифты → data URI)
+│  ├─ sw.template.js          исходник service worker
+│  ├─ icons.mjs               PNG-иконки из assets/icons/icon.svg
+│  ├─ deploy.mjs              публикация сайта в ветку gh-pages
 │  ├─ blender/                экспорт геометрии, запекание AO, модель дрона
 │  ├─ check-modules.mjs       контроль размера модулей
 │  └─ qa.mjs                  сквозной Playwright-QA: HTTP, file://, standalone + скриншоты
