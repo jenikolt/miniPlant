@@ -1,0 +1,448 @@
+{
+  "startedAt": "2026-12-21T11:31:10.902Z",
+  "url": "file:///D:/repos/tempchat/miniplant/index.html",
+  "checks": [
+    {
+      "name": "world ready and intro dismissed",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "45 plants planted",
+      "ok": true,
+      "detail": "got 45"
+    },
+    {
+      "name": "5 hotspots rendered",
+      "ok": true,
+      "detail": "got 5"
+    },
+    {
+      "name": "9 species buttons rendered",
+      "ok": true,
+      "detail": "got 9"
+    },
+    {
+      "name": "three screens registered",
+      "ok": true,
+      "detail": "got 3"
+    },
+    {
+      "name": "no page errors during boot",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "raycast finds a plant through canvas",
+      "ok": true,
+      "detail": "{\"x\":447,\"y\":543,\"pickId\":\"raft-1-1\",\"wanted\":\"raft-1-1\"}"
+    },
+    {
+      "name": "hover tooltip appears for plant",
+      "ok": true,
+      "detail": "{\"vis\":true,\"text\":\"Салат латук · Грин Оушен\",\"hint\":\"скан\"}"
+    },
+    {
+      "name": "click on canvas plant selects it",
+      "ok": true,
+      "detail": "{\"sel\":\"raft-1-1\",\"pick\":\"raft-1-1\"}"
+    },
+    {
+      "name": "plant card shows species name",
+      "ok": true,
+      "detail": "Салат латук"
+    },
+    {
+      "name": "close button clears selection",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "mist hotspot enables boost + selects system",
+      "ok": true,
+      "detail": "{\"mist\":true,\"sel\":\"mist\"}"
+    },
+    {
+      "name": "humidity rises under mist",
+      "ok": true,
+      "detail": "68.1 -> 82.2"
+    },
+    {
+      "name": "dock mist toggles boost off",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "light cycles to bloom",
+      "ok": true,
+      "detail": "bloom"
+    },
+    {
+      "name": "light cycles to night",
+      "ok": true,
+      "detail": "night"
+    },
+    {
+      "name": "light cycles back to veg",
+      "ok": true,
+      "detail": "veg"
+    },
+    {
+      "name": "pump starts via dock and frames the station",
+      "ok": true,
+      "detail": "{\"cam\":\"pump\",\"sel\":\"pump\"}"
+    },
+    {
+      "name": "pump cycle completes and writes journal",
+      "ok": true,
+      "detail": "took 3s"
+    },
+    {
+      "name": "camera preset: garden",
+      "ok": true,
+      "detail": "[2.9,4.55,10.2]"
+    },
+    {
+      "name": "camera preset: console",
+      "ok": true,
+      "detail": "console"
+    },
+    {
+      "name": "camera preset: mars",
+      "ok": true,
+      "detail": "mars"
+    },
+    {
+      "name": "camera preset: overview",
+      "ok": true,
+      "detail": "overview"
+    },
+    {
+      "name": "species scanner selects tomato",
+      "ok": true,
+      "detail": "{\"id\":\"tomato-0\",\"sp\":\"tomato-cherry\"}"
+    },
+    {
+      "name": "tomato card content",
+      "ok": true,
+      "detail": "РАСТЕНИЕ · ПАСЛЁНОВЫЕ | Томат черри | Solanum lycopersicum · Кра"
+    },
+    {
+      "name": "next plant action advances scan",
+      "ok": true,
+      "detail": "tomato-0 -> tomato-1"
+    },
+    {
+      "name": "console hotspot selects + focuses console",
+      "ok": true,
+      "detail": "{\"sel\":\"console\",\"cam\":\"console\"}"
+    },
+    {
+      "name": "pump hotspot selects, focuses and starts the cycle",
+      "ok": true,
+      "detail": "{\"cam\":\"pump\",\"active\":true}"
+    },
+    {
+      "name": "growlight hotspot selects + cycles spectrum",
+      "ok": true,
+      "detail": "{\"sel\":\"growlights\",\"mode\":\"bloom\"}"
+    },
+    {
+      "name": "inspector primary action cycles spectrum again",
+      "ok": true,
+      "detail": "night"
+    },
+    {
+      "name": "spectrum returns to veg",
+      "ok": true,
+      "detail": "veg"
+    },
+    {
+      "name": "keyboard L cycles spectrum",
+      "ok": true,
+      "detail": "bloom"
+    },
+    {
+      "name": "keyboard L returns to veg",
+      "ok": true,
+      "detail": "veg"
+    },
+    {
+      "name": "keyboard M toggles mist",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "keyboard 4 goes to mars",
+      "ok": true,
+      "detail": "mars"
+    },
+    {
+      "name": "keyboard R resets overview",
+      "ok": true,
+      "detail": "overview"
+    },
+    {
+      "name": "keyboard Space starts tour",
+      "ok": true,
+      "detail": "autoRotate=true"
+    },
+    {
+      "name": "sound toggle enables audio engine",
+      "ok": true,
+      "detail": "audioOn=true"
+    },
+    {
+      "name": "sound button reflects pressed state",
+      "ok": true,
+      "detail": "aria-pressed=true"
+    },
+    {
+      "name": "sound toggle disables audio",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "drag orbits camera and stops auto-rotate",
+      "ok": true,
+      "detail": "[13.21,10.9,20.14] -> [3.17,13.06,22.48]"
+    },
+    {
+      "name": "no page errors during desktop flow",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no failed requests during desktop flow",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "mobile: Mars vista hides rails, shows caption",
+      "ok": true,
+      "detail": "{\"cls\":\"app view-mars\",\"preset\":\"mars\",\"captionOpacity\":1,\"captionVis\":\"visible\",\"railVis\":\"hidden\",\"hotspotsVis\":\"hidden\"}"
+    },
+    {
+      "name": "mobile: no horizontal overflow",
+      "ok": true,
+      "detail": "390 vs 390"
+    },
+    {
+      "name": "mobile: telemetry inside viewport",
+      "ok": true,
+      "detail": "{\"x\":10,\"y\":70,\"w\":370,\"h\":125,\"bottom\":195,\"right\":380}"
+    },
+    {
+      "name": "mobile: dock inside viewport",
+      "ok": true,
+      "detail": "{\"x\":6,\"y\":783,\"w\":378,\"h\":53,\"bottom\":836,\"right\":384}"
+    },
+    {
+      "name": "mobile: inspector hidden until selection",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "mobile: at least 3 hotspots on-screen",
+      "ok": true,
+      "detail": "growlights:100,335 mist:110,421 pump:hid console:251,321 scan:36,436"
+    },
+    {
+      "name": "mobile: scan hotspot selects plant + opens card",
+      "ok": true,
+      "detail": "{\"kind\":\"plant\",\"id\":\"raft-0-0\"}"
+    },
+    {
+      "name": "mobile: card inside viewport",
+      "ok": true,
+      "detail": "{\"x\":10,\"y\":378,\"w\":370,\"h\":390,\"bottom\":768,\"right\":380}"
+    },
+    {
+      "name": "mobile: card does not cover dock",
+      "ok": true,
+      "detail": "768 vs 783"
+    },
+    {
+      "name": "mobile: close hides inspector",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "mobile: mist hotspot works",
+      "ok": true,
+      "detail": "{\"mist\":true,\"sel\":\"mist\"}"
+    },
+    {
+      "name": "mobile: dock light reaches night",
+      "ok": true,
+      "detail": "night"
+    },
+    {
+      "name": "mobile: pump dock focuses station and opens card",
+      "ok": true,
+      "detail": "{\"pump\":true,\"cam\":\"pump\",\"sel\":\"pump\"}"
+    },
+    {
+      "name": "no page errors during mobile flow",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "failures": [],
+  "consoleErrors": [],
+  "pageErrors": [],
+  "requestsFailed": [],
+  "data": {
+    "initial": {
+      "plants": 45,
+      "hydroSites": 3,
+      "meshes": 1733,
+      "lights": 11,
+      "drawCalls": 1836,
+      "triangles": 916438,
+      "geometries": 1533,
+      "textures": 201,
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3090 (0x00002204) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "hotspots": 5,
+      "speciesButtons": 9,
+      "interactives": 7,
+      "canvas": {
+        "w": 1440,
+        "h": 900
+      },
+      "introDone": true
+    },
+    "fps": 43,
+    "pumpSeconds": 3,
+    "mobileLayout": {
+      "vw": 390,
+      "vh": 844,
+      "docW": 390,
+      "docH": 844,
+      "telemetry": {
+        "x": 10,
+        "y": 70,
+        "w": 370,
+        "h": 125,
+        "bottom": 195,
+        "right": 380
+      },
+      "dock": {
+        "x": 6,
+        "y": 783,
+        "w": 378,
+        "h": 53,
+        "bottom": 836,
+        "right": 384
+      },
+      "railLeft": {
+        "x": 10,
+        "y": 70,
+        "w": 370,
+        "h": 125,
+        "bottom": 195,
+        "right": 380
+      },
+      "railRight": {
+        "x": 10,
+        "y": 768,
+        "w": 370,
+        "h": 0,
+        "bottom": 768,
+        "right": 380
+      },
+      "inspector": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "bottom": 0,
+        "right": 0
+      },
+      "inspectorVisible": false,
+      "hero": false,
+      "hotspots": [
+        {
+          "id": "growlights",
+          "cls": "hotspot",
+          "x": 100,
+          "y": 335,
+          "right": 162,
+          "bottom": 360,
+          "hidden": false
+        },
+        {
+          "id": "mist",
+          "cls": "hotspot",
+          "x": 110,
+          "y": 421,
+          "right": 167,
+          "bottom": 446,
+          "hidden": false
+        },
+        {
+          "id": "pump",
+          "cls": "hotspot is-hidden",
+          "x": -28,
+          "y": -12,
+          "right": 28,
+          "bottom": 13,
+          "hidden": true
+        },
+        {
+          "id": "console",
+          "cls": "hotspot",
+          "x": 251,
+          "y": 321,
+          "right": 307,
+          "bottom": 346,
+          "hidden": false
+        },
+        {
+          "id": "scan",
+          "cls": "hotspot",
+          "x": 36,
+          "y": 436,
+          "right": 88,
+          "bottom": 461,
+          "hidden": false
+        }
+      ]
+    },
+    "mobileCard": {
+      "inspector": {
+        "x": 10,
+        "y": 378,
+        "w": 370,
+        "h": 390,
+        "bottom": 768,
+        "right": 380
+      },
+      "dock": {
+        "x": 6,
+        "y": 783,
+        "w": 378,
+        "h": 53,
+        "bottom": 836,
+        "right": 384
+      },
+      "close": {
+        "x": 339,
+        "y": 392,
+        "w": 26,
+        "h": 26,
+        "bottom": 418,
+        "right": 365
+      },
+      "telemetry": {
+        "x": 10,
+        "y": 70,
+        "w": 370,
+        "h": 125,
+        "bottom": 195,
+        "right": 380
+      }
+    }
+  },
+  "finishedAt": "2026-12-21T11:32:49.978Z"
+}

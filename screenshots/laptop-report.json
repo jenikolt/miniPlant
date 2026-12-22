@@ -1,0 +1,158 @@
+{
+  "startedAt": "2026-12-21T10:13:49.068Z",
+  "url": "http://127.0.0.1:4173/",
+  "checks": [
+    {
+      "name": "no horizontal document overflow",
+      "ok": true,
+      "detail": "1280 vs 1280"
+    },
+    {
+      "name": "dock inside viewport",
+      "ok": true,
+      "detail": "{\"x\":316,\"y\":650,\"w\":648,\"h\":58,\"bottom\":708,\"right\":964}"
+    },
+    {
+      "name": "inspector does not overlap dock",
+      "ok": true,
+      "detail": "305 vs 650"
+    }
+  ],
+  "failures": [],
+  "consoleErrors": [],
+  "pageErrors": [],
+  "requestsFailed": [],
+  "data": {
+    "layout": {
+      "vw": 1280,
+      "vh": 720,
+      "docW": 1280,
+      "docH": 720,
+      "leftRail": {
+        "x": 22,
+        "y": 80,
+        "w": 288,
+        "h": 366,
+        "bottom": 446,
+        "right": 310
+      },
+      "rightRail": {
+        "x": 970,
+        "y": 80,
+        "w": 288,
+        "h": 314,
+        "bottom": 394,
+        "right": 1258
+      },
+      "dock": {
+        "x": 316,
+        "y": 650,
+        "w": 648,
+        "h": 58,
+        "bottom": 708,
+        "right": 964
+      },
+      "hero": {
+        "x": 22,
+        "y": 80,
+        "w": 288,
+        "h": 94,
+        "bottom": 174,
+        "right": 310
+      },
+      "telemetry": {
+        "x": 22,
+        "y": 183,
+        "w": 288,
+        "h": 264,
+        "bottom": 446,
+        "right": 310
+      },
+      "journal": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "bottom": 0,
+        "right": 0
+      },
+      "inspector": {
+        "x": 970,
+        "y": 80,
+        "w": 288,
+        "h": 225,
+        "bottom": 305,
+        "right": 1258
+      },
+      "catalogue": {
+        "x": 970,
+        "y": 314,
+        "w": 288,
+        "h": 80,
+        "bottom": 394,
+        "right": 1258
+      },
+      "topbar": {
+        "x": 0,
+        "y": 0,
+        "w": 1280,
+        "h": 84,
+        "bottom": 84,
+        "right": 1280
+      },
+      "hint": {
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "bottom": 0,
+        "right": 0
+      },
+      "visible": {
+        "hero": true,
+        "journal": false,
+        "catalogue": true,
+        "hint": false,
+        "telemetry": true,
+        "inspector": true
+      }
+    },
+    "state": {
+      "lightMode": "veg",
+      "mistBoost": false,
+      "pumpActive": false,
+      "autoRotate": true,
+      "audioOn": false,
+      "selectedKind": null,
+      "selectedId": null,
+      "cameraPreset": "overview",
+      "env": {
+        "temp": 22.669848186408043,
+        "humidity": 68.73608293310826,
+        "co2": 849.6692115409767,
+        "ph": 6.126662395798624,
+        "ec": 1.8394365983620842,
+        "water": 74.58715604999999,
+        "ppfd": 617.3563320165301,
+        "o2": 20.84440241292869
+      },
+      "log": [
+        "Пылевая буря слабеет, видимость 4.2 км.",
+        "Раствор A/B стабилизирован: pH 6.1, EC 1.8.",
+        "Смена принята. Все контуры в норме."
+      ],
+      "camera": [
+        10.72,
+        10.9,
+        21.44
+      ],
+      "target": [
+        1,
+        1.95,
+        -0.25
+      ],
+      "introDone": true
+    }
+  },
+  "finishedAt": "2026-12-21T10:13:58.007Z"
+}
